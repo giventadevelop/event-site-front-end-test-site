@@ -27,6 +27,7 @@ import { getAuthPrimaryHost, getClerkSatelliteHost, isSatelliteHostname } from "
 import { buildClerkProfileInsert, decideClerkProfileIdentity } from "@/lib/clerkProfileIdentity";
 import { getSharedAdsensePublisherIdForMeta } from "@/lib/adsense/sharedPublisherId";
 import { organicBodyClassName } from "@/lib/publicOrganicDesign";
+import { getSiteFeatureFlags } from "@/lib/site-features/siteFlags";
 
 /** Default tab / SEO titles; pages may override. BrowserTabTitle fills unique titles per route. */
 const KCNJ_DESC = 'Event management, ticketing, membership, and community website for KCNJ.';
@@ -420,6 +421,12 @@ export default async function RootLayout({
   // Clerk v7 / Core 3: ClerkProvider must be inside <body>, not wrapping <html>.
   // We inline the ClerkProvider wrapping instead of using a separate layoutContent variable.
   const sharedAdsensePublisherId = getSharedAdsensePublisherIdForMeta();
+  let facilityRentalsEnabled = false;
+  try {
+    facilityRentalsEnabled = (await getSiteFeatureFlags()).facilityRentalsEnabled;
+  } catch (error) {
+    console.error('[Layout] facility rentals flag failed:', error);
+  }
 
   return (
       <html lang="en" suppressHydrationWarning>
@@ -453,7 +460,7 @@ export default async function RootLayout({
             <TenantSettingsProvider>
               <>
                 <PublicOrganicDesignBody />
-                <Header hideMenuItems={false} />
+                <Header hideMenuItems={false} facilityRentalsEnabled={facilityRentalsEnabled} />
                 <div className="flex-1 flex flex-col">
                   {children}
                 </div>
@@ -493,7 +500,7 @@ export default async function RootLayout({
             <TenantSettingsProvider>
               <>
                 <PublicOrganicDesignBody />
-                <Header hideMenuItems={false} />
+                <Header hideMenuItems={false} facilityRentalsEnabled={facilityRentalsEnabled} />
                 <div className="flex-1 flex flex-col">
                   {children}
                 </div>

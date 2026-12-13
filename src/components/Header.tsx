@@ -114,6 +114,8 @@ const navItemCatalog = [
 type HeaderProps = {
   hideMenuItems?: boolean;
   variant?: 'charity' | 'default';
+  /** True when tenant_settings.facility_rentals_enabled is on for this site. */
+  facilityRentalsEnabled?: boolean;
 };
 
 const getNavAriaLabel = (itemName: string) => {
@@ -609,7 +611,11 @@ function UserAvatarDropdown({
   );
 }
 
-export default function Header({ hideMenuItems = false, variant = 'charity' }: HeaderProps) {
+export default function Header({
+  hideMenuItems = false,
+  variant = 'charity',
+  facilityRentalsEnabled = false,
+}: HeaderProps) {
   const pathname = usePathname();
   const { userId, isLoaded } = useAuth();
   const { user } = useUser();
@@ -890,6 +896,13 @@ export default function Header({ hideMenuItems = false, variant = 'charity' }: H
           href: isProfileNav ? '/about' : item.href,
           dropdown: isProfileNav ? undefined : aboutDropdown,
         };
+      }
+      if (item.key === 'features') {
+        const dropdown = [...(item.dropdown ?? [])];
+        if (facilityRentalsEnabled) {
+          dropdown.push({ name: 'Facility Rentals', href: '/facilities' });
+        }
+        return { ...item, dropdown };
       }
       if (item.key === 'news') {
         return {
