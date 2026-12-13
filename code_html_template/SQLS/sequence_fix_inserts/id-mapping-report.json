@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-09-07T18:30:18.644Z",
-  "input": "F:\\project_workspace\\mosc-temp\\code_html_template\\SQLS\\corrected_event_media_inserts.ordered.sql",
-  "output": "F:\\project_workspace\\mosc-temp\\code_html_template\\SQLS\\sequence_fix_inserts\\corrected_event_media_inserts.renumbered.sql",
+  "generatedAt": "2026-07-20T02:10:24.257Z",
+  "input": "C:\\project_workspace\\mosc-temp\\code_html_template\\SQLS\\corrected_event_media_inserts.ordered.sql",
+  "output": "C:\\project_workspace\\mosc-temp\\code_html_template\\SQLS\\sequence_fix_inserts\\corrected_event_media_inserts.renumbered.sql",
   "startId": 1,
   "batchExecutionsKept": 3,
   "batchLogsKept": 3,
-  "statementCount": 2384,
+  "statementCount": 2053,
   "tables": {
     "event_type_details": {
-      "rows": 13,
+      "rows": 12,
       "minNewId": 1,
-      "maxNewId": 13,
+      "maxNewId": 12,
       "sample": [
         {
           "old": 1,
@@ -35,9 +35,9 @@
       ]
     },
     "user_profile": {
-      "rows": 32,
+      "rows": 24,
       "minNewId": 1,
-      "maxNewId": 32,
+      "maxNewId": 24,
       "sample": [
         {
           "old": 1,
@@ -62,9 +62,9 @@
       ]
     },
     "event_details": {
-      "rows": 41,
+      "rows": 30,
       "minNewId": 1,
-      "maxNewId": 38,
+      "maxNewId": 27,
       "sample": [
         {
           "old": 1,
@@ -166,9 +166,9 @@
       ]
     },
     "event_attendee": {
-      "rows": 14,
+      "rows": 13,
       "minNewId": 1,
-      "maxNewId": 14,
+      "maxNewId": 13,
       "sample": [
         {
           "old": 1,
@@ -193,9 +193,9 @@
       ]
     },
     "event_attendee_guest": {
-      "rows": 12,
+      "rows": 11,
       "minNewId": 1,
-      "maxNewId": 12,
+      "maxNewId": 11,
       "sample": [
         {
           "old": 1,
@@ -301,9 +301,9 @@
       ]
     },
     "event_sponsors": {
-      "rows": 59,
+      "rows": 11,
       "minNewId": 1,
-      "maxNewId": 59,
+      "maxNewId": 11,
       "sample": [
         {
           "old": 1,
@@ -382,9 +382,9 @@
       ]
     },
     "gallery_album": {
-      "rows": 66,
+      "rows": 62,
       "minNewId": 1,
-      "maxNewId": 66,
+      "maxNewId": 62,
       "sample": [
         {
           "old": 1,
@@ -436,9 +436,9 @@
       ]
     },
     "official_document_year_bundle": {
-      "rows": 6,
+      "rows": 9,
       "minNewId": 1,
-      "maxNewId": 6,
+      "maxNewId": 9,
       "sample": [
         {
           "old": 1,
@@ -463,36 +463,9 @@
       ]
     },
     "event_media": {
-      "rows": 1448,
+      "rows": 1286,
       "minNewId": 1,
-      "maxNewId": 1448,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        },
-        {
-          "old": 3,
-          "new": 3
-        },
-        {
-          "old": 4,
-          "new": 4
-        },
-        {
-          "old": 5,
-          "new": 5
-        }
-      ]
-    },
-    "event_agenda_item": {
-      "rows": 8,
-      "minNewId": 1,
-      "maxNewId": 8,
+      "maxNewId": 1286,
       "sample": [
         {
           "old": 1,
@@ -544,9 +517,9 @@
       ]
     },
     "event_poll": {
-      "rows": 11,
+      "rows": 9,
       "minNewId": 1,
-      "maxNewId": 11,
+      "maxNewId": 9,
       "sample": [
         {
           "old": 1,
@@ -571,9 +544,9 @@
       ]
     },
     "event_poll_option": {
-      "rows": 22,
+      "rows": 16,
       "minNewId": 1,
-      "maxNewId": 22,
+      "maxNewId": 16,
       "sample": [
         {
           "old": 1,
@@ -598,9 +571,9 @@
       ]
     },
     "event_poll_response": {
-      "rows": 6,
+      "rows": 4,
       "minNewId": 1,
-      "maxNewId": 6,
+      "maxNewId": 4,
       "sample": [
         {
           "old": 1,
@@ -617,10 +590,6 @@
         {
           "old": 4,
           "new": 4
-        },
-        {
-          "old": 5,
-          "new": 5
         }
       ]
     },
@@ -814,9 +783,9 @@
       ]
     },
     "tenant_organization": {
-      "rows": 15,
+      "rows": 10,
       "minNewId": 1,
-      "maxNewId": 15,
+      "maxNewId": 10,
       "sample": [
         {
           "old": 1,
@@ -841,9 +810,9 @@
       ]
     },
     "tenant_settings": {
-      "rows": 14,
+      "rows": 10,
       "minNewId": 1,
-      "maxNewId": 14,
+      "maxNewId": 10,
       "sample": [
         {
           "old": 1,
@@ -868,9 +837,9 @@
       ]
     },
     "tenant_email_addresses": {
-      "rows": 22,
+      "rows": 11,
       "minNewId": 1,
-      "maxNewId": 22,
+      "maxNewId": 11,
       "sample": [
         {
           "old": 1,
@@ -895,9 +864,9 @@
       ]
     },
     "satellite_domain": {
-      "rows": 8,
+      "rows": 5,
       "minNewId": 1,
-      "maxNewId": 8,
+      "maxNewId": 5,
       "sample": [
         {
           "old": 1,
@@ -1203,9 +1172,9 @@
       ]
     },
     "executive_committee_team_members": {
-      "rows": 53,
+      "rows": 38,
       "minNewId": 1,
-      "maxNewId": 53,
+      "maxNewId": 38,
       "sample": [
         {
           "old": 1,
@@ -1287,9 +1256,9 @@
       ]
     },
     "membership_plan": {
-      "rows": 8,
+      "rows": 6,
       "minNewId": 1,
-      "maxNewId": 8,
+      "maxNewId": 6,
       "sample": [
         {
           "old": 1,
@@ -1572,155 +1541,6 @@
         }
       ]
     },
-    "event_competition_day": {
-      "rows": 2,
-      "minNewId": 1,
-      "maxNewId": 2,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        }
-      ]
-    },
-    "event_competition": {
-      "rows": 6,
-      "minNewId": 1,
-      "maxNewId": 6,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        },
-        {
-          "old": 3,
-          "new": 3
-        },
-        {
-          "old": 4,
-          "new": 4
-        },
-        {
-          "old": 5,
-          "new": 5
-        }
-      ]
-    },
-    "event_competition_content_block": {
-      "rows": 3,
-      "minNewId": 1,
-      "maxNewId": 3,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        },
-        {
-          "old": 3,
-          "new": 3
-        }
-      ]
-    },
-    "event_competition_participant": {
-      "rows": 14,
-      "minNewId": 1,
-      "maxNewId": 14,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        },
-        {
-          "old": 3,
-          "new": 3
-        },
-        {
-          "old": 4,
-          "new": 4
-        },
-        {
-          "old": 5,
-          "new": 5
-        }
-      ]
-    },
-    "event_competition_registration": {
-      "rows": 3,
-      "minNewId": 1,
-      "maxNewId": 3,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        },
-        {
-          "old": 3,
-          "new": 3
-        }
-      ]
-    },
-    "event_competition_result": {
-      "rows": 10,
-      "minNewId": 1,
-      "maxNewId": 10,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 7,
-          "new": 2
-        },
-        {
-          "old": 6,
-          "new": 3
-        },
-        {
-          "old": 3,
-          "new": 4
-        },
-        {
-          "old": 10,
-          "new": 5
-        }
-      ]
-    },
-    "event_competition_settings": {
-      "rows": 2,
-      "minNewId": 1,
-      "maxNewId": 2,
-      "sample": [
-        {
-          "old": 1,
-          "new": 1
-        },
-        {
-          "old": 2,
-          "new": 2
-        }
-      ]
-    },
     "bulk_operation_log": {
       "rows": 6,
       "minNewId": 1,
@@ -1776,6 +1596,19 @@
       ]
     }
   },
-  "fkWarningCount": 0,
-  "fkWarnings": []
+  "fkWarningCount": 2,
+  "fkWarnings": [
+    {
+      "table": "event_live_update",
+      "column": "event_id",
+      "oldValue": 34,
+      "expectedParent": "event_details"
+    },
+    {
+      "table": "event_score_card",
+      "column": "event_id",
+      "oldValue": 34,
+      "expectedParent": "event_details"
+    }
+  ]
 }

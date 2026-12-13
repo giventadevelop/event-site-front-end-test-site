@@ -35,11 +35,23 @@
   --header-dropdown-shadow: 0 10px 40px rgba(99, 67, 138, 0.12), 0 2px 10px rgba(99, 67, 138, 0.08);
 
   /* Homepage sections (header, hero, live events, etc.) */
-  --homepage-section-bg: #f0fdf4;
-  --homepage-section-bg-glass: rgba(240, 253, 244, 0.94);
+  --homepage-section-bg: #f1f5f9;
+  --homepage-section-bg-glass: rgba(241, 245, 249, 0.94);
 
-  /* Main site header bar (fixed) */
-  --header-bar-height: 8rem; /* 128px */
+  /* Main site header bar (fixed) — keep in sync with Header.tsx .header-inner-grid heights */
+  --header-bar-height: 6.5rem; /* mobile; sm≈7rem, lg≈7.5rem via media queries below */
+}
+
+@media (min-width: 640px) {
+  :root {
+    --header-bar-height: 7rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --header-bar-height: 7.5rem;
+  }
 }
 
 /* Yellow accent bar before eyebrow labels (homepage section eyebrows) */
@@ -48,7 +60,7 @@ body.home-page-background .home-section-eyebrow-mark {
   width: 1.25rem;
   height: 0.5rem;
   border-radius: 0.25rem;
-  background-color: #facc15 !important;
+  background-color: #14b8a6 !important;
   background-image: none !important;
 }
 
@@ -74,18 +86,19 @@ body.home-page-background .home-section-eyebrow-mark {
 .header-glass.header-glass--scrolled:not(.header-glass--home) {
   background: rgba(240, 253, 244, 0.98);
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  border-bottom: none;
 }
 
-/* Header logo image — breathing room above bottom border */
+/* Header logo image — contained inside the bar; no spill into page body */
 .header-logo-image-wrap {
   box-sizing: border-box;
-  padding-bottom: 0.75rem;
+  padding: 0.125rem;
+  overflow: hidden;
 }
 
 @media (min-width: 1024px) {
   .header-logo-image-wrap {
-    padding-bottom: 1rem;
+    padding: 0.15rem;
   }
 }
 
@@ -153,6 +166,24 @@ body.home-page-background .home-section-eyebrow-mark {
     grid-column: 3;
     justify-self: end;
   }
+
+  /* Homepage (`/`): logo hidden — two-column header grid */
+  .header-inner-grid:has(.header-brand-col--home-hidden) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+
+  .header-inner-grid:has(.header-brand-col--home-hidden) .header-main-nav-wrap {
+    grid-column: 1;
+  }
+
+  .header-inner-grid:has(.header-brand-col--home-hidden) .header-auth-cluster {
+    grid-column: 2;
+  }
+}
+
+/* Homepage (`/`): collapse empty brand column (hero already shows logo) */
+.header-brand-col--home-hidden {
+  display: none !important;
 }
 
 /* Desktop nav: horizontal scroll in middle column only (keeps Contact visible) */
@@ -194,14 +225,17 @@ body.home-page-background .home-section-eyebrow-mark {
   }
 }
 
-/* Homepage scrolled: subtle edge so auth labels stay readable over nav scroll */
-body.home-page-background .header-glass.header-glass--home.header-glass--scrolled .header-auth-cluster {
+/* Homepage scrolled: subtle edge so auth labels stay readable over nav scroll.
+   Skip modernist-home — that page uses a transparent frost header (see modernist-homepage.css). */
+body.home-page-background:not(.modernist-home)
+  .header-glass.header-glass--home.header-glass--scrolled
+  .header-auth-cluster {
   padding-left: 0.75rem;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(26, 10, 46, 0.88) 0.75rem,
-    rgba(26, 10, 46, 0.92) 100%
+    rgba(26, 10, 46, 0.92) 0.75rem,
+    rgba(26, 10, 46, 0.96) 100%
   );
 }
 
@@ -209,7 +243,7 @@ body.home-page-background .header-glass.header-glass--home.header-glass--scrolle
 .header-nav-link {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-weight: 600;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   letter-spacing: 0.01em;
   color: var(--header-text-secondary);
   padding: 0.5rem 0.75rem;
@@ -227,14 +261,14 @@ body.home-page-background .header-glass.header-glass--home.header-glass--scrolle
 @media (min-width: 1024px) {
   .header-main-nav .header-nav-link {
     padding: 0.5rem 0.5rem;
-    font-size: 0.9375rem;
+    font-size: 1.0625rem;
   }
 }
 
 @media (min-width: 1280px) {
   .header-nav-link {
     padding: 0.5rem 0.875rem;
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
   }
 }
 
@@ -460,25 +494,17 @@ body.home-page-background .header-glass.header-glass--home.header-glass--scrolle
   border-color: var(--header-accent-primary);
 }
 
+/* Standard hamburger: three equal bars, evenly spaced */
 .header-hamburger-line {
-  width: 1.125rem;
+  width: 1.25rem;
   height: 2px;
   background: var(--header-text-secondary);
   border-radius: 1px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.header-hamburger-line:nth-child(1) {
-  width: 0.75rem;
-  margin-bottom: 4px;
-}
-
-.header-hamburger-line:nth-child(2) {
-  margin-bottom: 4px;
-}
-
-.header-hamburger-line:nth-child(3) {
-  width: 0.5rem;
+.header-hamburger-line + .header-hamburger-line {
+  margin-top: 4px;
 }
 
 .header-hamburger:hover .header-hamburger-line {
@@ -543,7 +569,7 @@ nav[role="navigation"] .group {
 
   /* Hero text on section background (browse link, labels outside dark frames) */
   --hero-text-primary: #14532d;
-  --hero-text-secondary: #166534;
+  --hero-text-secondary: #0f766e;
   --hero-text-muted: #4b5563;
 
   /* Hero Accent Colors */
@@ -2339,7 +2365,8 @@ body.home-page-background .home-section-eyebrow-stack {
 
 body.home-page-background .home-section-title,
 body.home-page-background .featured-events-section .featured-events-title {
-  color: #0f172a !important;
+  /* Event Site Test teal */
+  color: #004820 !important;
 }
 
 /* Dark title words only — slightly stronger white halo */
@@ -2349,11 +2376,11 @@ body.home-page-background .home-section-title-lead {
     0 0 12px rgba(255, 255, 255, 0.5);
 }
 
-/* Last word highlight — matches “Meet our amazing team” */
+/* Last word highlight — KCNJ logo greens */
 body.home-page-background .home-section-title-accent {
   font-weight: 500;
   text-shadow: none;
-  background: linear-gradient(90deg, #2563eb 0%, #9333ea 100%);
+  background: linear-gradient(90deg, #004820 0%, #206000 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -2377,7 +2404,7 @@ body.home-page-background .home-projects-section .home-section-title-accent {
 
 /* Homepage section body copy & accent headings — readable on photo background */
 body.home-page-background .home-section-heading-accent {
-  color: #1e40af !important;
+  color: #004820 !important;
   text-shadow:
     0 1px 3px rgba(255, 255, 255, 0.7),
     0 0 10px rgba(255, 255, 255, 0.42);
@@ -2751,6 +2778,59 @@ body.member-portal-page-background .home-page-layout .homepage-glass-card p.text
 body.membership-page-background .home-page-layout .text-center > p.text-gray-600,
 body.membership-page-background .home-page-layout .homepage-glass-card p.text-gray-600 {
   color: #475569 !important;
+}
+
+/* Organic theme: replace indigo glass-card text with brand text tokens */
+body.modernist-home.organic-home.profile-page-background .home-page-layout .services-glass-card-face .text-gray-700,
+body.modernist-home.organic-home.profile-page-background .home-page-layout .services-glass-card-face .text-gray-400,
+body.modernist-home.organic-home.profile-page-background .home-page-layout .homepage-glass-card .text-gray-700,
+body.modernist-home.organic-home.profile-page-background .home-page-layout .homepage-glass-card .text-gray-400,
+body.modernist-home.organic-home.calendar-page-background .home-page-layout .services-glass-card-face .text-gray-700,
+body.modernist-home.organic-home.calendar-page-background .home-page-layout .services-glass-card-face .text-gray-400,
+body.modernist-home.organic-home.calendar-page-background .home-page-layout .homepage-glass-card .text-gray-700,
+body.modernist-home.organic-home.calendar-page-background .home-page-layout .homepage-glass-card .text-gray-400,
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .services-glass-card-face .text-gray-700,
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .homepage-glass-card .text-gray-700,
+body.modernist-home.organic-home.member-portal-page-background .home-page-layout .services-glass-card-face .text-gray-700,
+body.modernist-home.organic-home.member-portal-page-background .home-page-layout .homepage-glass-card .text-gray-700,
+body.modernist-home.organic-home.membership-page-background .home-page-layout .services-glass-card-face .text-gray-700,
+body.modernist-home.organic-home.membership-page-background .home-page-layout .homepage-glass-card .text-gray-700 {
+  color: var(--mh-text) !important;
+}
+
+body.modernist-home.organic-home.profile-page-background .home-page-layout .text-center > p.text-gray-600,
+body.modernist-home.organic-home.profile-page-background .home-page-layout .homepage-glass-card p.text-gray-600,
+body.modernist-home.organic-home.calendar-page-background .home-page-layout .text-center > p.text-gray-600,
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .text-center > p.text-gray-600,
+body.modernist-home.organic-home.member-portal-page-background .home-page-layout .text-center > p.text-gray-600,
+body.modernist-home.organic-home.membership-page-background .home-page-layout .text-center > p.text-gray-600 {
+  color: color-mix(in srgb, var(--mh-text) 72%, transparent) !important;
+}
+
+/* Focus group detail: HomeSectionTitle accent (kcnj_site_general_design.json titleAccent) */
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .home-section-title {
+  color: var(--mh-text, #1e1b4b);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .home-section-title-lead {
+  color: inherit;
+}
+
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .home-section-title-accent {
+  font-weight: 700;
+  background: linear-gradient(90deg, #2563eb, #9333ea);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.55));
+}
+
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .homepage-glass-card .home-section-title,
+body.modernist-home.organic-home.focus-groups-page-background .home-page-layout .services-glass-card-face .home-section-title {
+  text-align: inherit;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3420,9 +3500,11 @@ body {
 
 /* Anchor scroll offset for fixed header on home sections */
 #about-us,
+#about-us-label,
 #team-section,
-#contact {
-  scroll-margin-top: 100px;
+#contact,
+#contact-label {
+  scroll-margin-top: 12rem;
 }
 
 /* Responsive tweaks */
@@ -3601,13 +3683,13 @@ To use a consistent, modern checkbox style with a custom tick mark, use:
 }
 
 .icon-btn-upload {
-  color: #16a34a;
+  color: #0d9488;
   /* green-600 */
 }
 
 .icon-btn-upload:hover,
 .icon-btn-upload:focus {
-  color: #166534;
+  color: #0f766e;
   /* green-700 */
   background: #bbf7d0;
   /* green-100 */
@@ -3786,4 +3868,83 @@ To use a consistent, modern checkbox style with a custom tick mark, use:
 
 .zoom-out {
   animation: zoomOut 0.5s ease-out forwards;
+}
+
+/* ========================================
+   Social / contact icons (non-admin)
+   Matches mh-event-detail-meta-icon: 48×48 solid square, white glyph
+   ======================================== */
+.mh-social-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 0;
+  border: 2px solid transparent;
+  color: #fff;
+  text-decoration: none;
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.mh-social-icon:hover {
+  filter: brightness(1.08);
+  transform: scale(1.05);
+}
+
+.mh-social-icon:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.mh-social-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  display: block;
+}
+
+.mh-social-icon--email {
+  background: #ea580c;
+  border-color: #c2410c;
+}
+
+.mh-social-icon--phone {
+  background: #7c3aed;
+  border-color: #6d28d9;
+}
+
+.mh-social-icon--website {
+  background: #0f766e;
+  border-color: #115e59;
+}
+
+.mh-social-icon--facebook {
+  background: #2563eb;
+  border-color: #1d4ed8;
+}
+
+.mh-social-icon--instagram {
+  background: #db2777;
+  border-color: #be185d;
+}
+
+.mh-social-icon--twitter {
+  background: #0f172a;
+  border-color: #020617;
+}
+
+.mh-social-icon--linkedin {
+  background: #1d4ed8;
+  border-color: #1e40af;
+}
+
+.mh-social-icon--youtube {
+  background: #dc2626;
+  border-color: #b91c1c;
+}
+
+.mh-social-icon--tiktok {
+  background: #18181b;
+  border-color: #09090b;
 }

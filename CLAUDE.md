@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Next.js 15+ event management application (MCEFEE - Malayalee Cultural Events Federation for Education & Empowerment) built with TypeScript, using the App Router pattern. The application provides ticketing, event management, and user management functionality with multi-tenant architecture.
+This is a Next.js 15+ event management application (KCNJ - Malayalee Cultural Events Federation for Education & Empowerment) built with TypeScript, using the App Router pattern. The application provides ticketing, event management, and user management functionality with multi-tenant architecture.
 
 ## Technology Stack
 
@@ -383,3 +383,13 @@ The tedious part of maintaining a knowledge base is the bookkeeping — updating
 ---
 
 *Karpathy Skills + LLM Wiki appended on 2026-04-15. These guidelines are designed to be merged with project-specific instructions above.*
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

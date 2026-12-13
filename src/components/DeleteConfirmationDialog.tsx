@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { FaExclamationTriangle, FaTimes, FaTrashAlt, FaCheckCircle } from 'react-icons/fa';
+import { toUserFacingEventMutationError } from '@/lib/errorMessages';
 
 export type DeleteStatus = 'idle' | 'confirming' | 'deleting' | 'activating' | 'success' | 'error';
 export type DeleteMode = 'soft' | 'hard' | 'activate';
@@ -226,9 +227,16 @@ export default function DeleteConfirmationDialog({
           )}
 
           {/* Message */}
-          <div className={`text-sm ${content.textColor} leading-relaxed`}>
+          <div className={`text-sm ${content.textColor} leading-relaxed ${status === 'error' ? 'max-h-40 overflow-y-auto break-words' : ''}`}>
             {typeof content.message === 'string' ? (
-              <p>{content.message}</p>
+              <p>
+                {status === 'error'
+                  ? toUserFacingEventMutationError(
+                      content.message,
+                      deleteMode === 'activate' ? 'activate' : deleteMode === 'soft' ? 'deactivate' : 'delete'
+                    )
+                  : content.message}
+              </p>
             ) : (
               content.message
             )}

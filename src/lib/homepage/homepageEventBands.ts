@@ -1,29 +1,29 @@
 import type { EventDetailsDTO } from '@/types';
-import type { FeaturedEventWithMedia } from '@/lib/homepage/featuredEvents';
+import {
+  isCurrentOrUpcomingHomepageEvent,
+  type FeaturedEventWithMedia,
+} from '@/lib/homepage/featuredEvents';
 
 /**
  * Homepage band selection (On Sale Now / Join Us / past featured).
  * Pure helpers — UI can wire these when the modernist (or classic) home is ready.
  *
- * Rules (Sep 2026):
- * - On Sale Now + Join Us: upcoming only (`startDate >= today`). Hide when none.
+ * Rules:
+ * - On Sale Now + Join Us: current or upcoming (`endDate >= today`). Hide when none.
  * - Featured list may still include past featured events; use {@link isPastFeaturedEvent}
  *   to drop ticket CTAs and show a past tag.
  */
 
-export function isUpcomingEventStartDate(startDate?: string | null): boolean {
-  if (!startDate) return false;
+export function isUpcomingEventStartDate(
+  event: Pick<EventDetailsDTO, 'startDate' | 'endDate'>
+): boolean {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const [year, month, day] = startDate.split('-').map(Number);
-  if (!year || !month || !day) return false;
-  const start = new Date(year, month - 1, day);
-  start.setHours(0, 0, 0, 0);
-  return start >= today;
+  return isCurrentOrUpcomingHomepageEvent(event, today);
 }
 
-export function isPastFeaturedEvent(event: Pick<EventDetailsDTO, 'startDate'>): boolean {
-  return !isUpcomingEventStartDate(event.startDate);
+export function isPastFeaturedEvent(event: Pick<EventDetailsDTO, 'startDate' | 'endDate'>): boolean {
+  return !isUpcomingEventStartDate(event);
 }
 
 export function eventAdmissionLabel(event: Pick<EventDetailsDTO, 'admissionType'>): string {
@@ -38,7 +38,7 @@ function firstUpcomingFeatured(
   featuredItems: FeaturedEventWithMedia[]
 ): EventDetailsDTO | null {
   return (
-    featuredItems.find((item) => isUpcomingEventStartDate(item.event.startDate))?.event ?? null
+    featuredItems.find((item) => isUpcomingEventStartDate(item.event))?.event ?? null
   );
 }
 

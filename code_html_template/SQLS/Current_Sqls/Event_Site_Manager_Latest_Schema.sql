@@ -154,7 +154,6 @@ DROP TABLE IF EXISTS public.event_calendar_entry CASCADE;
 DROP TABLE IF EXISTS public.gallery_album CASCADE;
 DROP TABLE IF EXISTS public.gallery_category CASCADE;
 DROP TABLE IF EXISTS public.official_document_year_bundle CASCADE;
-DROP TABLE IF EXISTS public.event_agenda_item CASCADE;
 DROP TABLE IF EXISTS public.event_media CASCADE;
 DROP TABLE IF EXISTS public.official_document_category CASCADE;
 DROP TABLE IF EXISTS public.event_poll_response CASCADE;
@@ -211,6 +210,9 @@ DROP TABLE IF EXISTS public.gas_station_integration CASCADE;
 DROP TABLE IF EXISTS public.gas_station_user_station_assignment CASCADE;
 DROP TABLE IF EXISTS public.gas_station_location CASCADE;
 -- Personal profile site module
+DROP TABLE IF EXISTS public.profile_family_member CASCADE;
+DROP TABLE IF EXISTS public.profile_service CASCADE;
+DROP TABLE IF EXISTS public.profile_project CASCADE;
 DROP TABLE IF EXISTS public.profile_audience_contact CASCADE;
 DROP TABLE IF EXISTS public.profile_media_asset CASCADE;
 DROP TABLE IF EXISTS public.profile_affiliation CASCADE;
@@ -218,10 +220,7 @@ DROP TABLE IF EXISTS public.profile_achievement CASCADE;
 DROP TABLE IF EXISTS public.profile_writing CASCADE;
 DROP TABLE IF EXISTS public.public_profile CASCADE;
 DROP TABLE IF EXISTS public.tenant_settings CASCADE;
-DROP TABLE IF EXISTS public.tmp_tenant_clone_map CASCADE;
 DROP TABLE IF EXISTS public.user_profile CASCADE;
--- Last match cards (references tenant_organization)
-DROP TABLE IF EXISTS public.last_matches CASCADE;
 DROP TABLE IF EXISTS public.tenant_organization CASCADE;
 DROP TABLE IF EXISTS public.databasechangeloglock CASCADE;
 DROP TABLE IF EXISTS public.databasechangelog CASCADE;
@@ -263,8 +262,6 @@ DROP TABLE IF EXISTS public.satellite_domain CASCADE;
 DROP TABLE IF EXISTS public.news_article_category CASCADE;
 DROP TABLE IF EXISTS public.news_article CASCADE;
 DROP TABLE IF EXISTS public.news_flash CASCADE;
-DROP TABLE IF EXISTS public.homepage_youtube_override CASCADE;
-DROP TABLE IF EXISTS public.gallery_youtube_video CASCADE;
 DROP TABLE IF EXISTS public.news_live_stream_config CASCADE;
 DROP TABLE IF EXISTS public.news_section_display_config CASCADE;
 DROP TABLE IF EXISTS public.news_sidebar_promotion CASCADE;
@@ -686,13 +683,6 @@ CREATE SEQUENCE IF NOT EXISTS public.event_focus_groups_id_seq
     START WITH 1
     CACHE 1;
 
-CREATE SEQUENCE IF NOT EXISTS public.last_matches_id_seq
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    START WITH 1
-    CACHE 1;
-
 CREATE SEQUENCE IF NOT EXISTS public.event_guest_pricing_id_seq
     INCREMENT BY 1
     NO MINVALUE
@@ -905,6 +895,20 @@ CREATE SEQUENCE IF NOT EXISTS public.profile_media_asset_id_seq
     CACHE 1;
 
 CREATE SEQUENCE IF NOT EXISTS public.profile_project_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE SEQUENCE IF NOT EXISTS public.profile_service_id_seq
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    START WITH 1
+    CACHE 1;
+
+CREATE SEQUENCE IF NOT EXISTS public.profile_family_member_id_seq
     INCREMENT BY 1
     NO MINVALUE
     NO MAXVALUE
@@ -1198,20 +1202,6 @@ CREATE SEQUENCE IF NOT EXISTS public.news_live_stream_config_id_seq
     START WITH 1
     CACHE 1;
 
-CREATE SEQUENCE IF NOT EXISTS public.homepage_youtube_override_id_seq
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    START WITH 1
-    CACHE 1;
-
-CREATE SEQUENCE IF NOT EXISTS public.gallery_youtube_video_id_seq
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    START WITH 1
-    CACHE 1;
-
 CREATE SEQUENCE IF NOT EXISTS public.news_article_category_id_seq
     INCREMENT BY 1
     NO MINVALUE
@@ -1269,13 +1259,6 @@ CREATE SEQUENCE IF NOT EXISTS public.event_competition_content_block_id_seq
     CACHE 1;
 
 CREATE SEQUENCE IF NOT EXISTS public.event_competition_group_member_id_seq
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    START WITH 1
-    CACHE 1;
-
-CREATE SEQUENCE IF NOT EXISTS public.event_agenda_item_id_seq
     INCREMENT BY 1
     NO MINVALUE
     NO MAXVALUE
@@ -1794,38 +1777,6 @@ CREATE TABLE public.event_focus_groups (
 );
 
 COMMENT ON TABLE public.event_focus_groups IS 'Join table mapping events to one or more focus groups';
-
-
--- ===================================================
--- Last match cards (Liquibase 20260915140000 + 20260918120000)
--- ===================================================
-
-CREATE TABLE public.last_matches (
-                                     id bigint DEFAULT nextval('public.last_matches_id_seq'::regclass) NOT NULL,
-                                     tenant_id character varying(255) NOT NULL,
-                                     home_logo_url character varying(500) NOT NULL,
-                                     away_logo_url character varying(500) NOT NULL,
-                                     match_date_label character varying(64) NOT NULL,
-                                     home_score integer NOT NULL,
-                                     away_score integer NOT NULL,
-                                     league_name character varying(255) NOT NULL,
-                                     title character varying(255) NOT NULL,
-                                     match_kind character varying(32) DEFAULT 'PAST' NOT NULL,
-                                     priority_order integer,
-                                     is_active boolean DEFAULT true,
-                                     created_at timestamp without time zone DEFAULT now() NOT NULL,
-                                     updated_at timestamp without time zone DEFAULT now() NOT NULL,
-                                     CONSTRAINT last_matches_pkey PRIMARY KEY (id),
-                                     CONSTRAINT fk_last_matches__tenant_id FOREIGN KEY (tenant_id) REFERENCES public.tenant_organization(tenant_id) ON DELETE CASCADE
-);
-
-COMMENT ON TABLE public.last_matches IS 'Tenant-scoped match result and upcoming match cards.';
-COMMENT ON COLUMN public.last_matches.match_kind IS 'PAST = completed result cards; UPCOMING = scheduled match cards.';
-
-CREATE INDEX IF NOT EXISTS idx_last_matches_tenant_id ON public.last_matches (tenant_id);
-CREATE INDEX IF NOT EXISTS idx_last_matches_is_active ON public.last_matches (is_active);
-CREATE INDEX IF NOT EXISTS idx_last_matches_priority_order ON public.last_matches (priority_order);
-CREATE INDEX IF NOT EXISTS idx_last_matches_match_kind ON public.last_matches (match_kind);
 
 
 
@@ -2497,7 +2448,6 @@ CREATE TABLE public.event_media (
                                     file_size int8 NULL,
                                     is_public bool DEFAULT true NULL,
                                     event_flyer bool DEFAULT false NULL,
-                                    is_agenda_flyer bool DEFAULT false NOT NULL,
                                     is_email_header_image bool DEFAULT false NULL,
                                     is_event_management_official_document bool DEFAULT false NULL,
                                     official_document_category_id bigint NULL,
@@ -3131,18 +3081,6 @@ COMMENT ON COLUMN public.tenant_organization.stripe_subscription_id IS 'Stripe s
 
 
 --
--- Name: tmp_tenant_clone_map; Type: TABLE; Schema: public; Owner: postgres
--- Temporary ID map used during tenant clone operations (exported with data dumps).
---
-
-CREATE TABLE public.tmp_tenant_clone_map (
-    tbl text NOT NULL,
-    old_id bigint NOT NULL,
-    new_id bigint NOT NULL,
-    CONSTRAINT tmp_tenant_clone_map_pkey PRIMARY KEY (tbl, old_id)
-);
-
---
 -- TOC entry 231 (class 1259 OID 82809)
 -- Name: tenant_settings; Type: TABLE; Schema: public; Owner: giventa_event_management
 --
@@ -3209,6 +3147,8 @@ CREATE TABLE public.tenant_settings (
                                         show_profile_media_downloads_section boolean DEFAULT false NOT NULL,
                                         show_profile_contact_section boolean DEFAULT false NOT NULL,
                                         show_profile_projects_section boolean DEFAULT false NOT NULL,
+                                        show_profile_services_section boolean DEFAULT false NOT NULL,
+                                        show_profile_family_section boolean DEFAULT false NOT NULL,
                                         enable_gas_station_module boolean DEFAULT false NOT NULL,
                                         gas_ai_engine_base_url character varying(1024),
                                         gas_ai_engine_api_key_ref character varying(512),
@@ -3224,6 +3164,11 @@ CREATE TABLE public.tenant_settings (
                                         show_header_news boolean,
                                         show_header_downloads boolean,
                                         show_header_links boolean,
+                                        show_header_services boolean,
+                                        show_header_achievements boolean,
+                                        show_header_affiliations boolean,
+                                        show_header_projects boolean,
+                                        show_header_family boolean,
                                         created_at timestamp without time zone DEFAULT now() NOT NULL,
                                         updated_at timestamp without time zone DEFAULT now() NOT NULL,
                                         CONSTRAINT chk_tenant_settings__gas_brief_hour CHECK (((gas_daily_brief_hour_local IS NULL) OR ((gas_daily_brief_hour_local >= 0) AND (gas_daily_brief_hour_local <= 23)))),
@@ -3284,6 +3229,13 @@ COMMENT ON COLUMN public.tenant_settings.show_profile_affiliations_section IS 'W
 COMMENT ON COLUMN public.tenant_settings.show_profile_media_downloads_section IS 'When true, homepage shows the profile downloadable media section.';
 COMMENT ON COLUMN public.tenant_settings.show_profile_contact_section IS 'When true, homepage shows the profile contact section.';
 COMMENT ON COLUMN public.tenant_settings.show_profile_projects_section IS 'When true, homepage shows profile project / case-study cards.';
+COMMENT ON COLUMN public.tenant_settings.show_profile_services_section IS 'When true, homepage shows the professional services catalog (tax, financial consulting, etc.).';
+COMMENT ON COLUMN public.tenant_settings.show_profile_family_section IS 'When true, homepage shows the family catalog (spouse, children, parents, siblings).';
+COMMENT ON COLUMN public.tenant_settings.show_header_services IS 'When true, public header shows Services (professional services catalog). Null uses app default OFF.';
+COMMENT ON COLUMN public.tenant_settings.show_header_achievements IS 'When true, public header shows Achievements. Null uses app default OFF.';
+COMMENT ON COLUMN public.tenant_settings.show_header_affiliations IS 'When true, public header shows Affiliations. Null uses app default OFF.';
+COMMENT ON COLUMN public.tenant_settings.show_header_projects IS 'When true, public header shows Projects. Null uses app default OFF.';
+COMMENT ON COLUMN public.tenant_settings.show_header_family IS 'When true, public header shows Family. Null uses app default OFF.';
 COMMENT ON COLUMN public.tenant_settings.enable_gas_station_module IS 'Master on/off for the gas station COO admin module for this tenant (GAS_STATION site type).';
 COMMENT ON COLUMN public.tenant_settings.gas_ai_engine_base_url IS 'Base URL of the external AI engine deployment serving this tenant (invoked server-side only).';
 COMMENT ON COLUMN public.tenant_settings.gas_ai_engine_api_key_ref IS 'Secrets-manager reference to the API key for calling the AI engine. Never store the raw key.';
@@ -3476,6 +3428,69 @@ COMMENT ON TABLE public.profile_project IS 'Case-study / project cards for PERSO
 COMMENT ON COLUMN public.public_profile.booking_url IS 'Calendly or external booking URL shown on contact / hero CTAs.';
 COMMENT ON COLUMN public.profile_media_asset.media_kind IS 'Semantic kind for talks strip vs downloads: DOCUMENT, VIDEO, PODCAST, PRESS, OTHER.';
 COMMENT ON COLUMN public.profile_project.outcome_metrics_json IS 'JSON array of {label,value} metrics shown on project cards.';
+
+CREATE TABLE IF NOT EXISTS public.profile_service (
+  id bigint DEFAULT nextval('public.profile_service_id_seq'::regclass) NOT NULL,
+  tenant_id character varying(255) NOT NULL,
+  title character varying(255) NOT NULL,
+  slug character varying(150),
+  summary character varying(2000),
+  description text,
+  category character varying(32) NOT NULL DEFAULT 'CONSULTING',
+  cover_image_url character varying(1024),
+  price_from numeric(12,2),
+  price_unit character varying(32),
+  currency character varying(8) DEFAULT 'USD',
+  cta_label character varying(100),
+  cta_url character varying(1024),
+  display_order integer,
+  is_featured boolean DEFAULT false NOT NULL,
+  is_active boolean DEFAULT true NOT NULL,
+  created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  CONSTRAINT profile_service_pkey PRIMARY KEY (id),
+  CONSTRAINT chk_profile_service__category CHECK (
+    category IN ('TAX', 'FINANCIAL', 'LEGAL', 'CONSULTING', 'COACHING', 'TECHNOLOGY', 'HEALTHCARE', 'EDUCATION', 'OTHER')
+  ),
+  CONSTRAINT chk_profile_service__price_unit CHECK (
+    price_unit IS NULL OR price_unit IN ('HOUR', 'SESSION', 'PROJECT', 'MONTH', 'YEAR', 'CUSTOM')
+  ),
+  CONSTRAINT fk_profile_service__tenant_id FOREIGN KEY (tenant_id)
+    REFERENCES public.tenant_organization(tenant_id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_profile_service__tenant_slug
+  ON public.profile_service (tenant_id, slug) WHERE slug IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_profile_service_tenant ON public.profile_service (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_profile_service_tenant_active ON public.profile_service (tenant_id, is_active);
+
+COMMENT ON TABLE public.profile_service IS 'Professional services offered by a PERSONAL_PROFILE / HYBRID individual (e.g. tax consulting, financial consulting).';
+COMMENT ON COLUMN public.profile_service.price_from IS 'Optional starting price; null means inquire / contact for pricing.';
+COMMENT ON COLUMN public.profile_service.cta_url IS 'Book / inquire URL; public UI may fall back to public_profile.booking_url.';
+
+CREATE TABLE IF NOT EXISTS public.profile_family_member (
+  id bigint DEFAULT nextval('public.profile_family_member_id_seq'::regclass) NOT NULL,
+  tenant_id character varying(255) NOT NULL,
+  display_name character varying(255) NOT NULL,
+  relationship character varying(32) NOT NULL,
+  role_title character varying(255),
+  description character varying(2000),
+  photo_url character varying(1024),
+  url character varying(500),
+  display_order integer,
+  created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  CONSTRAINT profile_family_member_pkey PRIMARY KEY (id),
+  CONSTRAINT chk_profile_family_member__relationship CHECK (
+    relationship IN ('SPOUSE', 'CHILD', 'PARENT', 'SIBLING', 'OTHER')
+  ),
+  CONSTRAINT fk_profile_family_member__tenant_id FOREIGN KEY (tenant_id)
+    REFERENCES public.tenant_organization(tenant_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_profile_family_member_tenant ON public.profile_family_member (tenant_id);
+
+COMMENT ON TABLE public.profile_family_member IS 'Family members shown on a PERSONAL_PROFILE / HYBRID site (spouse, children, parents, siblings).';
 
 
 --
@@ -6570,48 +6585,6 @@ CREATE INDEX idx_news_live_stream_config_is_active ON public.news_live_stream_co
 
 COMMENT ON TABLE public.news_live_stream_config IS 'Live stream embed config for the LIVE page (e.g. YouTube Live).';
 
--- homepage_youtube_override: One admin YouTube URL per tenant for the MOSC redesign homepage player.
-CREATE TABLE public.homepage_youtube_override (
-    id bigint DEFAULT nextval('public.homepage_youtube_override_id_seq'::regclass) NOT NULL,
-    tenant_id character varying(255) NOT NULL,
-    youtube_url character varying(1024),
-    title character varying(500),
-    description text,
-    is_active boolean DEFAULT true NOT NULL,
-    starts_at timestamp without time zone,
-    ends_at timestamp without time zone,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT homepage_youtube_override_pkey PRIMARY KEY (id),
-    CONSTRAINT ux_homepage_youtube_override_tenant_id UNIQUE (tenant_id)
-);
-
-CREATE INDEX idx_homepage_youtube_override_tenant_id ON public.homepage_youtube_override(tenant_id);
-CREATE INDEX idx_homepage_youtube_override_is_active ON public.homepage_youtube_override(tenant_id, is_active) WHERE is_active = true;
-
-COMMENT ON TABLE public.homepage_youtube_override IS 'Admin YouTube URL override for the MOSC redesign homepage live player. One row per tenant.';
-
-
--- gallery_youtube_video: Many admin YouTube URLs per tenant for the MOSC redesign gallery.
-CREATE TABLE public.gallery_youtube_video (
-    id bigint DEFAULT nextval('public.gallery_youtube_video_id_seq'::regclass) NOT NULL,
-    tenant_id character varying(255) NOT NULL,
-    youtube_url character varying(1024) NOT NULL,
-    title character varying(500),
-    description text,
-    display_order integer DEFAULT 0 NOT NULL,
-    is_active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT gallery_youtube_video_pkey PRIMARY KEY (id)
-);
-
-CREATE INDEX idx_gallery_youtube_video_tenant_id ON public.gallery_youtube_video(tenant_id);
-CREATE INDEX idx_gallery_youtube_video_tenant_order ON public.gallery_youtube_video(tenant_id, display_order);
-CREATE INDEX idx_gallery_youtube_video_is_active ON public.gallery_youtube_video(tenant_id, is_active) WHERE is_active = true;
-
-COMMENT ON TABLE public.gallery_youtube_video IS 'Admin YouTube videos for the MOSC redesign gallery. Many rows per tenant.';
-
 -- news_article_category: Many-to-many between news_article and news_category.
 CREATE TABLE public.news_article_category (
     id bigint DEFAULT nextval('public.news_article_category_id_seq'::regclass) NOT NULL,
@@ -6658,16 +6631,6 @@ CREATE TRIGGER trg_news_flash_updated_at
 
 CREATE TRIGGER trg_news_live_stream_config_updated_at
     BEFORE UPDATE ON public.news_live_stream_config
-    FOR EACH ROW
-    EXECUTE FUNCTION public.update_updated_at_column();
-
-CREATE TRIGGER trg_homepage_youtube_override_updated_at
-    BEFORE UPDATE ON public.homepage_youtube_override
-    FOR EACH ROW
-    EXECUTE FUNCTION public.update_updated_at_column();
-
-CREATE TRIGGER trg_gallery_youtube_video_updated_at
-    BEFORE UPDATE ON public.gallery_youtube_video
     FOR EACH ROW
     EXECUTE FUNCTION public.update_updated_at_column();
 
@@ -6981,44 +6944,6 @@ CREATE TRIGGER trg_event_competition_content_block_updated_at
 -- =====================================================
 
 -- =====================================================
--- EVENT DAY AGENDA (timed program items)
--- =====================================================
-CREATE TABLE public.event_agenda_item (
-    id bigint DEFAULT nextval('public.event_agenda_item_id_seq'::regclass) NOT NULL,
-    tenant_id character varying(255) NOT NULL,
-    event_id bigint NOT NULL,
-    schedule_date date NULL,
-    start_time character varying(100) NOT NULL,
-    end_time character varying(100) NULL,
-    title character varying(255) NOT NULL,
-    description character varying(500) NULL,
-    image_url character varying(1024) NULL,
-    event_media_id bigint NULL,
-    sort_order integer DEFAULT 0 NOT NULL,
-    is_published boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT event_agenda_item_pkey PRIMARY KEY (id),
-    CONSTRAINT fk_event_agenda_item__event
-        FOREIGN KEY (event_id) REFERENCES public.event_details(id) ON DELETE CASCADE,
-    CONSTRAINT fk_event_agenda_item__media
-        FOREIGN KEY (event_media_id) REFERENCES public.event_media(id) ON DELETE SET NULL
-);
-
-CREATE INDEX idx_event_agenda_item__event_date_sort
-    ON public.event_agenda_item (event_id, schedule_date, sort_order);
-CREATE INDEX idx_event_agenda_item__tenant_event
-    ON public.event_agenda_item (tenant_id, event_id);
-
-COMMENT ON TABLE public.event_agenda_item IS 'Timed event-day program items (Onam-style agenda). Overlapping times allowed; schedule_date NULL inherits the event start date.';
-
-CREATE TRIGGER trg_event_agenda_item_updated_at
-    BEFORE UPDATE ON public.event_agenda_item
-    FOR EACH ROW
-    EXECUTE FUNCTION public.update_updated_at_column();
-
-
--- =====================================================
 -- END OF PAYMENT ORCHESTRATION LAYER MIGRATION
 -- =====================================================
 
@@ -7154,12 +7079,6 @@ SELECT pg_catalog.setval(
 SELECT pg_catalog.setval(
     'public.event_focus_groups_id_seq',
     GREATEST(COALESCE((SELECT MAX(id) FROM public.event_focus_groups), 1), 1),
-    true
-);
--- last_matches
-SELECT pg_catalog.setval(
-    'public.last_matches_id_seq',
-    GREATEST(COALESCE((SELECT MAX(id) FROM public.last_matches), 1), 1),
     true
 );
 -- event_guest_pricing
@@ -7376,6 +7295,18 @@ SELECT pg_catalog.setval(
 SELECT pg_catalog.setval(
     'public.profile_project_id_seq',
     GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_project), 1), 1),
+    true
+);
+-- profile_service
+SELECT pg_catalog.setval(
+    'public.profile_service_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_service), 1), 1),
+    true
+);
+-- profile_family_member
+SELECT pg_catalog.setval(
+    'public.profile_family_member_id_seq',
+    GREATEST(COALESCE((SELECT MAX(id) FROM public.profile_family_member), 1), 1),
     true
 );
 -- gas_station_location
@@ -7606,19 +7537,6 @@ SELECT pg_catalog.setval(
     GREATEST(COALESCE((SELECT MAX(id) FROM public.news_live_stream_config), 1), 1),
     true
 );
--- homepage_youtube_override
-SELECT pg_catalog.setval(
-    'public.homepage_youtube_override_id_seq',
-    GREATEST(COALESCE((SELECT MAX(id) FROM public.homepage_youtube_override), 1), 1),
-    true
-);
-
--- gallery_youtube_video
-SELECT pg_catalog.setval(
-    'public.gallery_youtube_video_id_seq',
-    GREATEST(COALESCE((SELECT MAX(id) FROM public.gallery_youtube_video), 1), 1),
-    true
-);
 -- news_article_category
 SELECT pg_catalog.setval(
     'public.news_article_category_id_seq',
@@ -7671,12 +7589,6 @@ SELECT pg_catalog.setval(
 SELECT pg_catalog.setval(
     'public.event_competition_group_member_id_seq',
     GREATEST(COALESCE((SELECT MAX(id) FROM public.event_competition_group_member), 1), 1),
-    true
-);
--- event_agenda_item
-SELECT pg_catalog.setval(
-    'public.event_agenda_item_id_seq',
-    GREATEST(COALESCE((SELECT MAX(id) FROM public.event_agenda_item), 1), 1),
     true
 );
 -- Verify executive_committee_team_members sequence (per-table model)

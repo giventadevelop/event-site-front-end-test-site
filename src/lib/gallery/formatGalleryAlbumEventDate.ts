@@ -3,7 +3,7 @@ export interface GalleryAlbumEventDateInput {
   eventDateEnd?: string | null;
   eventLocation?: string | null;
   albumYear?: number | null;
-  /** Static fallback: raw legacy date string from moscStaticAlbums */
+  /** Static fallback: raw legacy date string */
   eventDateDisplay?: string | null;
 }
 

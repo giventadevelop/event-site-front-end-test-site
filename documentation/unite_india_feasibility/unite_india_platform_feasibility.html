@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Feasibility study: converting uniteindia.org into a dynamic tenant on the kcnj-prod / event-site-manager platform, including donation configuration.">
+    <title>Unite India vs Our Platform — Feasibility Study</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 20px 20px 48px;
+            background: #fff;
+        }
+        h1 {
+            font-size: 2.2em;
+            border-bottom: 3px solid #0066cc;
+            padding-bottom: 12px;
+            margin-bottom: 8px;
+        }
+        .doc-meta {
+            color: #555;
+            font-size: 0.95em;
+            margin-bottom: 20px;
+        }
+        .doc-meta a { color: #0066cc; font-weight: 600; }
+        h2 {
+            font-size: 1.55em;
+            border-left: 4px solid #0066cc;
+            padding-left: 14px;
+            margin-top: 32px;
+            margin-bottom: 14px;
+        }
+        h3 { font-size: 1.2em; color: #333; margin-top: 18px; margin-bottom: 10px; }
+        p { margin-bottom: 12px; }
+        ul, ol { margin: 10px 0 14px 24px; }
+        li { margin-bottom: 8px; }
+        a { color: #0066cc; }
+        a:focus { outline: 2px solid #0066cc; outline-offset: 2px; }
+
+        .lead {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e7f0 100%);
+            border-left: 4px solid #0066cc;
+            border-radius: 8px;
+            padding: 18px 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0, 102, 204, 0.08);
+        }
+
+        .toc {
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f2ff 100%);
+            border-left: 4px solid #0066cc;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 24px 0;
+        }
+        .toc h2 { margin-top: 0; border: none; padding: 0; font-size: 1.25em; }
+        .toc ul { margin: 12px 0 0 20px; }
+        .toc a { font-weight: 600; }
+
+        .section-container {
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f2ff 100%);
+            border-left: 4px solid #0066cc;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 22px 0;
+            box-shadow: 0 2px 8px rgba(0, 102, 204, 0.1);
+        }
+        .section-container.strength {
+            background: linear-gradient(135deg, #e6ffe6 0%, #ccffcc 100%);
+            border-left-color: #28a745;
+        }
+        .section-container.gap {
+            background: linear-gradient(135deg, #fff5e6 0%, #ffe6cc 100%);
+            border-left-color: #ff9800;
+        }
+        .section-container.overview {
+            background: linear-gradient(135deg, #f0e6ff 0%, #e6ccff 100%);
+            border-left-color: #7b1fa2;
+        }
+        .section-container.warning {
+            background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
+            border-left-color: #ffc107;
+        }
+
+        .section-header {
+            background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
+            color: white;
+            padding: 12px 20px;
+            margin: -20px -20px 18px -20px;
+            border-radius: 8px 8px 0 0;
+            font-size: 1.15em;
+            font-weight: bold;
+        }
+        .section-container.strength .section-header {
+            background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
+        }
+        .section-container.gap .section-header {
+            background: linear-gradient(135deg, #e65100 0%, #bf360c 100%);
+        }
+        .section-container.overview .section-header {
+            background: linear-gradient(135deg, #7b1fa2 0%, #6a1b9a 100%);
+        }
+        .section-container.warning .section-header {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 14px 0;
+            font-size: 0.95em;
+            background: #fff;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        }
+        thead th {
+            background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
+            color: #fff;
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 0.4px;
+        }
+        tbody td {
+            padding: 11px 14px;
+            border-bottom: 1px solid #e0e8f0;
+            vertical-align: top;
+        }
+        tbody tr:nth-child(even) { background-color: #f8fbff; }
+        tbody tr:hover { background: #e3f2fd; }
+        tbody tr:last-child td { border-bottom: none; }
+        td code {
+            background-color: #e8f4f8;
+            color: #0d3b66;
+            padding: 2px 6px;
+            border-radius: 3px;
+            border: 1px solid #b8d4e3;
+            font-family: 'Courier New', monospace;
+            font-size: 0.88em;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+            margin-right: 6px;
+        }
+        .badge-ours { background: #cce5ff; color: #004085; }
+        .badge-gap { background: #f8d7da; color: #721c24; }
+        .badge-easy { background: #d4edda; color: #155724; }
+        .badge-medium { background: #fff3cd; color: #856404; }
+        .badge-hard { background: #f8d7da; color: #721c24; }
+        .badge-static { background: #e8f4f8; color: #0d3b66; }
+        .badge-dynamic { background: #d4edda; color: #155724; }
+        .badge-partial { background: #fff3cd; color: #856404; }
+
+        code, .code-inline {
+            background: #e8f4f8;
+            color: #0d3b66;
+            padding: 2px 6px;
+            border-radius: 3px;
+            border: 1px solid #b8d4e3;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        .code-highlight {
+            background-color: #e8f4f8;
+            color: #0d3b66;
+            padding: 2px 6px;
+            border-radius: 3px;
+            border: 1px solid #b8d4e3;
+            font-family: 'Courier New', monospace;
+        }
+        .info {
+            background: #d1ecf1;
+            border-left: 4px solid #0c5460;
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin: 14px 0;
+        }
+        .warning-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin: 14px 0;
+        }
+        .success-box {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin: 14px 0;
+        }
+        .info code, .warning-box code, .success-box code, .lead code {
+            background-color: #e8f4f8;
+            color: #0d3b66;
+            padding: 2px 6px;
+            border-radius: 3px;
+            border: 1px solid #b8d4e3;
+        }
+        .verdict-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin: 16px 0;
+        }
+        .verdict-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 14px 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .verdict-card strong { display: block; margin-bottom: 6px; color: #0052a3; }
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .verdict-grid { grid-template-columns: 1fr; }
+            table { font-size: 0.85em; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Unite India vs Our Platform — Feasibility Study</h1>
+    <p class="doc-meta">
+        Dated 7 October 2026 · Analysis only — no application code was changed.<br>
+        Compared: <a href="https://uniteindia.org/">uniteindia.org</a>
+        · this project (<code>kcnj-prod</code> / Malayalees.us)
+        · platform family (<code>event-site-manager</code>).<br>
+        Related prior study: <a href="../kanj_feature_comparison/KANJ_vs_OurSite_Comparison.html">KANJ.org vs Our Site</a>.
+    </p>
+
+    <div class="lead">
+        <p><strong>Verdict: converting Unite India onto our platform is easy.</strong> Their public site is a static (or semi-static) nonprofit brochure. Donations and tickets already live off-site on Zeffy. Our stack already has events, ticketing, gallery, about/team, contact, membership, sports-team presets, and a first-class donation flow (Givebutter widget, <code>/donate</code>, hero donate button, per-event fundraiser flags). Standing up Unite India as a new tenant is mostly content + tenant settings, not a product rebuild.</p>
+        <p>The only donation gap that matters for “make it as configurable as ours” is this: org-level donate campaign IDs come from environment variables today, not from the tenant-settings admin form. Event-level donations are already admin-configurable. Zeffy exists in the payment-provider enum but fundraiser events are hard-wired to Givebutter.</p>
+    </div>
+
+    <div class="verdict-grid">
+        <div class="verdict-card">
+            <strong>Overall feasibility</strong>
+            <span class="badge badge-easy">High</span>
+            Content tenant in 1–3 days if copy and images are provided.
+        </div>
+        <div class="verdict-card">
+            <strong>Donation feature</strong>
+            <span class="badge badge-easy">Already built</span>
+            Org donate + event donate exist. Tenant-admin campaign picker is the missing polish.
+        </div>
+        <div class="verdict-card">
+            <strong>Keep Zeffy?</strong>
+            <span class="badge badge-medium">Easy wrap</span>
+            Link/embed their existing Zeffy form in a day. Full in-app Zeffy checkout is a later optional project.
+        </div>
+    </div>
+
+    <nav class="toc" aria-label="Table of contents">
+        <h2>Table of contents</h2>
+        <ul>
+            <li><a href="#scope">1. Scope and sources</a></li>
+            <li><a href="#what-they-are">2. What Unite India is today</a></li>
+            <li><a href="#what-we-are">3. What our platform already is</a></li>
+            <li><a href="#mapping">4. Feature-by-feature mapping</a></li>
+            <li><a href="#donations">5. Donation / donate-button analysis</a></li>
+            <li><a href="#config">6. What is already configurable vs static</a></li>
+            <li><a href="#gaps">7. Gaps worth integrating (optional)</a></li>
+            <li><a href="#how">8. How to stand Unite India up as a tenant</a></li>
+            <li><a href="#effort">9. Effort and phases</a></li>
+            <li><a href="#recommendation">10. Recommendation</a></li>
+        </ul>
+    </nav>
+
+    <h2 id="scope">1. Scope and sources</h2>
+    <div class="section-container overview">
+        <div class="section-header">What this study is (and is not)</div>
+        <p>This is a feasibility study only. No kcnj-prod or event-site-manager code was modified.</p>
+        <ul>
+            <li><strong>Question:</strong> Can Unite India’s content live as a dynamic, admin-configurable tenant on our platform, including donate buttons and donation checkout?</li>
+            <li><strong>Question:</strong> Do they have public features we lack that would be worth adding as product capabilities?</li>
+            <li><strong>Out of scope:</strong> Implementing those features, cloning their visual design pixel-for-pixel, or changing payment providers in production.</li>
+        </ul>
+        <div class="warning-box">
+            <strong>Source limitation:</strong> Direct fetch of <code class="code-highlight">https://uniteindia.org/</code> was blocked by Cloudflare (bot challenge). Indexed homepage currently surfaces an error (“Something went wrong” / <code class="code-highlight">admin@uniteindia.org</code>). Analysis therefore uses public <code class="code-highlight">about.html</code> snippets, LinkedIn program listings, Zeffy organization/donation/event pages, and IRS 501(c)(3) listings. Treat visual layout details as approximate; program and donation facts are corroborated off-site.
+        </div>
+        <p>Public corroboration used:</p>
+        <ul>
+            <li>Zeffy org: <a href="https://www.zeffy.com/organizations/unite-india">zeffy.com/organizations/unite-india</a></li>
+            <li>Zeffy donate form: <a href="https://www.zeffy.com/donation-form/donate-to-unite-india">donate-to-unite-india</a></li>
+            <li>NJ 501(c)(3) listing, EIN <code>99-4663542</code></li>
+            <li>LinkedIn: Melam, NJMCL cricket, picnic, knowledge sessions, Paattupetti, Chilanka, Steps Challenge</li>
+        </ul>
+    </div>
+
+    <h2 id="what-they-are">2. What Unite India is today</h2>
+    <div class="section-container">
+        <div class="section-header">A static nonprofit brochure + off-platform Zeffy</div>
+        <p>Unite India is a New Jersey 501(c)(3) serving the Malayalee / Indian-American community. The website itself does not appear to be a custom event platform. Tickets and donations are hosted on Zeffy (zero-fee nonprofit processor). That is the same architectural split we already solved in-product with Givebutter + Stripe.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Surface</th>
+                    <th>Unite India today</th>
+                    <th>Nature</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Homepage / about</td>
+                    <td>Mission, programs, contact email</td>
+                    <td><span class="badge badge-static">Static HTML</span></td>
+                </tr>
+                <tr>
+                    <td>Programs</td>
+                    <td>Melam, Chilanka, Paattupetti, NJMCL cricket, picnic, knowledge sessions, Steps Challenge</td>
+                    <td><span class="badge badge-static">Brochure / LinkedIn</span></td>
+                </tr>
+                <tr>
+                    <td>Donate</td>
+                    <td>Zeffy donation form “Donate to Unite India”</td>
+                    <td><span class="badge badge-partial">Off-site hosted</span></td>
+                </tr>
+                <tr>
+                    <td>Event tickets</td>
+                    <td>Zeffy event pages (not our ticket types / QR / check-in)</td>
+                    <td><span class="badge badge-partial">Off-site hosted</span></td>
+                </tr>
+                <tr>
+                    <td>Volunteer / community</td>
+                    <td>Join / WhatsApp-style community (mentioned in program comms)</td>
+                    <td><span class="badge badge-static">External links</span></td>
+                </tr>
+                <tr>
+                    <td>CMS / admin</td>
+                    <td>None observed on the public site</td>
+                    <td><span class="badge badge-gap">Not a platform</span></td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="info">
+            <strong>Relationship to this repo:</strong> kcnj-prod already uses Unite India language in the public hero (“Unite India”) and donate copy (“Donate to Unite India” on Malayalees.us). They look like overlapping or sister Malayalee NJ organizations, not an unrelated third-party site. Migrating uniteindia.org onto this platform is therefore a tenant/domain exercise more than a greenfield product.
+        </div>
+    </div>
+
+    <h2 id="what-we-are">3. What our platform already is</h2>
+    <div class="section-container strength">
+        <div class="section-header">kcnj-prod + event-site-manager — dynamic multi-tenant event org</div>
+        <p>Our platform is the inverse of Unite India’s site: content, nav, hero, events, tickets, donations, membership, gallery, and team are tenant-driven.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Capability</th>
+                    <th>Where it lives</th>
+                    <th>Admin-configurable?</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Tenant identity (logo, colors, contact, description, domain)</td>
+                    <td><code>TenantOrganizationDTO</code> / tenant management</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Site type presets (EVENT_ORG, SPORTS_TEAM, CHURCH_ORG, HYBRID, PERSONAL_PROFILE)</td>
+                    <td><code>src/lib/siteTypePresets.ts</code></td>
+                    <td>Yes — pick a preset, then override flags</td>
+                </tr>
+                <tr>
+                    <td>Header menus (Home, About, Events, Calendar, Gallery, Contact, News, Downloads, Links)</td>
+                    <td>Tenant settings <code>showHeader*</code></td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Homepage sections (events, sponsors, executive committee, hero slideshow)</td>
+                    <td>Tenant settings</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Events, ticket types, QR, check-in, discount codes, sponsors</td>
+                    <td>Admin event module</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Org donate page + widget + donate button</td>
+                    <td><code>/donate</code>, <code>GivebutterWidget</code>, <code>GivebutterDonateButton</code></td>
+                    <td>Partial — env campaign ID, not tenant form</td>
+                </tr>
+                <tr>
+                    <td>Per-event fundraiser / charity / Givebutter campaign</td>
+                    <td>EventForm <code>donationMetadata</code></td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Payment providers (Stripe, Givebutter, Zeffy enum, PayPal, …)</td>
+                    <td><code>PaymentProviderType</code>; UniversalPaymentCheckout on event-site-manager</td>
+                    <td>Partial — Zeffy typed but fundraisers auto-set Givebutter</td>
+                </tr>
+                <tr>
+                    <td>Membership subscriptions</td>
+                    <td><code>isMembershipSubscriptionEnabled</code> + membership plans</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Gallery, media albums, executive committee, contact, calendar, focus groups, WhatsApp</td>
+                    <td>Existing modules</td>
+                    <td>Yes</td>
+                </tr>
+                <tr>
+                    <td>Custom CSS / JS per tenant</td>
+                    <td><code>customCss</code> / <code>customJs</code></td>
+                    <td>Yes</td>
+                </tr>
+            </tbody>
+        </table>
+        <p>Recommended site type for Unite India: <code>EVENT_ORG</code>. If NJMCL cricket should be a first-class homepage team strip, use <code>SPORTS_TEAM</code> or <code>HYBRID</code> (same header/events preset, team section on).</p>
+    </div>
+
+    <h2 id="mapping">4. Feature-by-feature mapping</h2>
+    <div class="section-container">
+        <div class="section-header">Unite India public features → our equivalent</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Unite India</th>
+                    <th>Our platform today</th>
+                    <th>Gap?</th>
+                    <th>How to reproduce</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>About / mission</td>
+                    <td>Homepage About + tenant description; profile <code>/about</code> for PERSONAL_PROFILE</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Paste copy into tenant org description / About section; upload logo</td>
+                </tr>
+                <tr>
+                    <td>Directors / team</td>
+                    <td>Executive committee + team members, homepage flag</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Enable <code>showExecutiveCommitteeSectionInHomePage</code>; add members</td>
+                </tr>
+                <tr>
+                    <td>Cultural programs (Melam, Chilanka, Paattupetti)</td>
+                    <td>Events with types/tags; recurring events; gallery albums</td>
+                    <td><span class="badge badge-medium">Content shape</span></td>
+                    <td>Create events (or a “Programs” news/links page). Optional: standing program landing later</td>
+                </tr>
+                <tr>
+                    <td>NJMCL cricket league</td>
+                    <td>SPORTS_TEAM preset + team section + events</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Site type SPORTS_TEAM / HYBRID; roster as team members; matches as events</td>
+                </tr>
+                <tr>
+                    <td>Picnic / knowledge sessions</td>
+                    <td>Events; focus groups for ongoing sessions</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Create events; optionally attach a focus group</td>
+                </tr>
+                <tr>
+                    <td>Steps / fitness challenge</td>
+                    <td>No step-counter or leaderboard module</td>
+                    <td><span class="badge badge-gap">Product gap</span></td>
+                    <td>Do as a dated event + gallery, or a later dedicated feature (not required to launch)</td>
+                </tr>
+                <tr>
+                    <td>Donate button / form</td>
+                    <td>Hero donate button, <code>/donate</code> widget, event Donate CTA</td>
+                    <td><span class="badge badge-partial">Provider</span></td>
+                    <td>Point Givebutter campaign at Unite India, or wrap Zeffy URL (see §5)</td>
+                </tr>
+                <tr>
+                    <td>Zeffy ticketing</td>
+                    <td>Full Stripe ticket types, QR, check-in, discounts, guest registration</td>
+                    <td><span class="badge badge-easy">Upgrade</span></td>
+                    <td>Recreate events in admin; stop sending buyers to Zeffy</td>
+                </tr>
+                <tr>
+                    <td>Gallery / photos</td>
+                    <td>Media gallery with albums/categories/years</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Upload program photos</td>
+                </tr>
+                <tr>
+                    <td>Contact</td>
+                    <td>Contact page + tenant email/phone/address + social URLs</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Set <code>contactEmail</code> to admin@uniteindia.org; enable header Contact</td>
+                </tr>
+                <tr>
+                    <td>Volunteer join</td>
+                    <td>User registration, membership, WhatsApp flag — no dedicated volunteer CRM</td>
+                    <td><span class="badge badge-partial">Partial</span></td>
+                    <td>Contact form + membership plan “Volunteer”; optional later module</td>
+                </tr>
+                <tr>
+                    <td>WhatsApp community</td>
+                    <td><code>enableWhatsappIntegration</code> tenant flag + admin WhatsApp dashboard</td>
+                    <td><span class="badge badge-partial">Partial</span></td>
+                    <td>Enable flag; add a Links/header item to the community invite</td>
+                </tr>
+                <tr>
+                    <td>Social (LinkedIn, etc.)</td>
+                    <td>Tenant <code>facebookUrl</code>, <code>instagramUrl</code>, <code>linkedinUrl</code>, …</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Fill social fields in tenant settings</td>
+                </tr>
+                <tr>
+                    <td>Membership</td>
+                    <td>Stripe membership plans, PRB, cancel flow</td>
+                    <td><span class="badge badge-easy">Ours is stronger</span></td>
+                    <td>Turn on <code>isMembershipSubscriptionEnabled</code> if they want paid/annual members</td>
+                </tr>
+                <tr>
+                    <td>News / knowledge posts</td>
+                    <td>News header flag + writings/news module</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Enable <code>showHeaderNews</code></td>
+                </tr>
+                <tr>
+                    <td>Calendar</td>
+                    <td>Public calendar + header toggle</td>
+                    <td><span class="badge badge-easy">None</span></td>
+                    <td>Enable <code>showHeaderCalendar</code></td>
+                </tr>
+            </tbody>
+        </table>
+        <p>Bottom line: almost everything they show the public is either already a tenant setting or an event. The site feels “static” because nobody is publishing through an admin. On our platform the same content becomes live the moment an admin saves an event or toggles a header flag.</p>
+    </div>
+
+    <h2 id="donations">5. Donation / donate-button analysis</h2>
+    <div class="section-container strength">
+        <div class="section-header">Yes — donation is a first-class product feature</div>
+        <p>The current system already provides donate buttons and donation checkout. Unite India does not have a richer donation product than we do; they outsource it to Zeffy. We in-source it (Givebutter widget + event fundraiser metadata + Stripe for tickets/membership).</p>
+
+        <h3>5.1 Organization-level donate (homepage / <code>/donate</code>)</h3>
+        <ul>
+            <li><code>/donate</code> page embeds <code>GivebutterWidget</code> (campaign from <code>NEXT_PUBLIC_GIVEBUTTER_CAMPAIGN_ID</code>, fallback campaign <code>mhoZp0</code>).</li>
+            <li><code>GivebutterDonateButton</code> opens the full Givebutter campaign (popup on desktop, new tab on mobile) so suggested amounts, “Other,” and minimums from the Givebutter dashboard appear.</li>
+            <li>Hero uses that donate button. Upcoming events / event lists use a Donate CTA class (<code>mh-btn-donate</code>) when the event is donation-based.</li>
+            <li>Route is public in middleware (<code>/donate(.*)</code>).</li>
+        </ul>
+        <p><strong>Configurable today:</strong> change the env campaign ID (and widget ID) per deployment. An admin cannot pick a different org campaign from Tenant Settings UI.</p>
+        <p><strong>Not tenant-form configurable today:</strong> there is no <code>showHeaderDonate</code>, no <code>orgDonationProvider</code>, and no Givebutter/Zeffy campaign fields on <code>TenantSettingsDTO</code>.</p>
+
+        <h3>5.2 Event-level donate (admin-configurable)</h3>
+        <p>This is the part that already matches “configurable like ours.” In EventForm an organizer can set:</p>
+        <ul>
+            <li><code>isFundraiserEvent</code> / <code>isCharityEvent</code></li>
+            <li><code>admissionType</code> including <code>DONATION_BASED</code></li>
+            <li><code>zeroFeeProvider</code> (auto-set to <code>GIVEBUTTER</code> when fundraiser/charity is on)</li>
+            <li><code>givebutterCampaignId</code> / <code>givebutterWidgetId</code> (optional; env fallback)</li>
+        </ul>
+        <p>Checkout lives at <code>/events/[id]/donation</code>, <code>/events/[id]/donation-checkout</code>, and <code>/events/[id]/givebutter-checkout</code>. <code>isDonationBasedEvent()</code> in <code>src/lib/donation/utils.ts</code> drives Donate vs Buy Tickets on cards.</p>
+
+        <h3>5.3 Zeffy vs Givebutter</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Unite India</th>
+                    <th>kcnj-prod</th>
+                    <th>event-site-manager</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Org donate host</td>
+                    <td>Zeffy form</td>
+                    <td>Givebutter widget + button</td>
+                    <td>Same Givebutter pattern in this family</td>
+                </tr>
+                <tr>
+                    <td>Provider enum</td>
+                    <td>Zeffy only</td>
+                    <td><code>ZEFFY</code> and <code>GIVEBUTTER</code> both exist</td>
+                    <td>UniversalPaymentCheckout includes Zeffy + Givebutter</td>
+                </tr>
+                <tr>
+                    <td>Fundraiser events</td>
+                    <td>Zeffy event pages</td>
+                    <td>Hard-wired to Givebutter in EventForm</td>
+                    <td>Same donation metadata pattern</td>
+                </tr>
+                <tr>
+                    <td>Zero-fee nonprofit pitch</td>
+                    <td>Zeffy’s 0% platform fee</td>
+                    <td>Givebutter zero-fee provider path</td>
+                    <td>Same</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="info">
+            <strong>Practical implication:</strong> we do not need a new “donation product” to match Unite India. We need a <em>provider choice</em> if they insist on staying on Zeffy. Three options, easiest first:
+            <ol>
+                <li><strong>Wrap the existing Zeffy URL</strong> in the same donate-button pattern (open <code>https://www.zeffy.com/donation-form/donate-to-unite-india</code>). Same UX they have today, on our chrome. Effort: hours.</li>
+                <li><strong>Move org donations to Givebutter</strong> (platform default). Create a Unite India Givebutter campaign, set env (or a future tenant setting). Effort: campaign setup + env. Best long-term consistency with kcnj-prod.</li>
+                <li><strong>Wire Zeffy through UniversalPaymentCheckout for org + events.</strong> Enum already exists; EventForm currently forces Givebutter for charity/fundraiser. Effort: days to a couple of weeks. Only worth it if they must keep Zeffy receipts/tax workflows.</li>
+            </ol>
+        </div>
+
+        <h3>5.4 What “configure donation for providers” would mean as a future enhancement</h3>
+        <p>Optional product polish (not required to launch Unite India):</p>
+        <ul>
+            <li>Tenant settings: donation provider (<code>GIVEBUTTER</code> | <code>ZEFFY</code> | <code>STRIPE</code>), campaign/form URL, widget ID, show/hide Donate in header and hero.</li>
+            <li>EventForm: stop auto-forcing Givebutter; inherit tenant default, allow per-event override.</li>
+            <li>Remove hardcoded fallback campaign <code>mhoZp0</code> for tenants that have not configured donations (hide the button instead of opening the wrong org’s campaign).</li>
+        </ul>
+        <p>That is configuration work on top of an existing feature — not a missing donation system.</p>
+    </div>
+
+    <h2 id="config">6. What is already configurable vs static</h2>
+    <div class="section-container">
+        <div class="section-header">Making a Unite India site “customizable like ours”</div>
+        <p>Their current site is static because pages are files. On our platform the equivalent pages are switches and records:</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>They would want…</th>
+                    <th>Configure in admin (no code)</th>
+                    <th>Needs a small product change</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Logo, colors, org name, EIN/contact, address</td>
+                    <td>Tenant organization</td>
+                    <td>—</td>
+                </tr>
+                <tr>
+                    <td>Nav: Home, About, Events, Gallery, Contact</td>
+                    <td><code>showHeader*</code> flags (EVENT_ORG preset already on)</td>
+                    <td>Donate as a header item</td>
+                </tr>
+                <tr>
+                    <td>Homepage hero posters</td>
+                    <td>Default hero images + event hero flags</td>
+                    <td>—</td>
+                </tr>
+                <tr>
+                    <td>Upcoming Melam / picnic / cricket</td>
+                    <td>Create events, ticket types, media</td>
+                    <td>—</td>
+                </tr>
+                <tr>
+                    <td>Donate button on every page</td>
+                    <td>Hero button exists; <code>/donate</code> exists</td>
+                    <td>Header Donate toggle; tenant campaign ID</td>
+                </tr>
+                <tr>
+                    <td>Stay on Zeffy</td>
+                    <td>Link in header Links / custom button (workaround)</td>
+                    <td>Official Zeffy org provider</td>
+                </tr>
+                <tr>
+                    <td>Look-and-feel close to uniteindia.org</td>
+                    <td><code>customCss</code>, logo, primary/secondary color</td>
+                    <td>Pixel clone not recommended; modernist theme is the product</td>
+                </tr>
+                <tr>
+                    <td>WhatsApp + social</td>
+                    <td>Social URLs + WhatsApp flag</td>
+                    <td>—</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="success-box">
+            <strong>Ease of conversion:</strong> if Unite India provides About copy, logo, program photos, board list, and either a Givebutter campaign or a Zeffy form URL, a working dynamic site can be published as a new tenant without writing Unite-India-specific React pages. That is the same model as MOSC / Malayalees / other event-site-manager satellites.
+        </div>
+    </div>
+
+    <h2 id="gaps">7. Gaps worth integrating (optional)</h2>
+    <div class="section-container gap">
+        <div class="section-header">Features they hint at that we do not fully productize</div>
+        <p>None of these block a Unite India tenant. They are optional product ideas if we want closer program parity.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Gap</th>
+                    <th>Why it showed up</th>
+                    <th>Suggested approach</th>
+                    <th>Effort</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Standing “Programs” landings</td>
+                    <td>Melam / Chilanka / Paattupetti are brands, not one-off events</td>
+                    <td>Use News/Links, or a lightweight CMS page; or tag events by program</td>
+                    <td><span class="badge badge-medium">Medium</span></td>
+                </tr>
+                <tr>
+                    <td>Fitness / steps challenge</td>
+                    <td>LinkedIn “Steps Challenge”</td>
+                    <td>Launch as an event + photo gallery. Leaderboard would be new</td>
+                    <td><span class="badge badge-hard">Hard</span> if we build tracking</td>
+                </tr>
+                <tr>
+                    <td>Volunteer CRM</td>
+                    <td>Join / volunteer language</td>
+                    <td>Membership plan or registration request; dedicated volunteer module later</td>
+                    <td><span class="badge badge-medium">Medium</span></td>
+                </tr>
+                <tr>
+                    <td>Header Donate + tenant campaign</td>
+                    <td>Org donate is env-only</td>
+                    <td>Add tenant settings fields; hide button if unset</td>
+                    <td><span class="badge badge-easy">Easy–medium</span></td>
+                </tr>
+                <tr>
+                    <td>Selectable zero-fee provider (Zeffy)</td>
+                    <td>They already run on Zeffy</td>
+                    <td>URL wrap first; EventForm inherit tenant provider later</td>
+                    <td><span class="badge badge-medium">Medium</span></td>
+                </tr>
+            </tbody>
+        </table>
+        <p>We already exceed their site on ticketing (QR, check-in, discounts), membership, calendar, gallery albums, executive committee, sponsors, and multi-tenant theming. There is no Unite India “killer feature” we are missing for a public cultural nonprofit.</p>
+    </div>
+
+    <h2 id="how">8. How to stand Unite India up as a tenant</h2>
+    <div class="section-container overview">
+        <div class="section-header">No-code path (recommended)</div>
+        <ol>
+            <li><strong>Create tenant</strong> in tenant management: name Unite India, EIN/contact, NJ address, logo, <code>EVENT_ORG</code> (or <code>HYBRID</code> if cricket is homepage-primary).</li>
+            <li><strong>Apply EVENT_ORG preset</strong> so Home, About, Events, Calendar, Gallery, Contact show; optionally enable News and Links for programs/WhatsApp.</li>
+            <li><strong>Point the satellite domain</strong> (uniteindia.org) at the same Next app pattern used for other tenants (Clerk satellite if they need login; public pages work without it).</li>
+            <li><strong>Load content:</strong> About copy, executive committee, program photos into gallery, social URLs, contact email <code>admin@uniteindia.org</code>.</li>
+            <li><strong>Create events</strong> for upcoming Melam / picnic / cricket / knowledge sessions with ticket types (replace Zeffy ticketing) or donation-based admission.</li>
+            <li><strong>Donations:</strong>
+                <ul>
+                    <li>Fastest: donate button URL = existing Zeffy form.</li>
+                    <li>Platform-native: new Givebutter campaign, set <code>NEXT_PUBLIC_GIVEBUTTER_CAMPAIGN_ID</code> for that deployment (or future tenant field).</li>
+                </ul>
+            </li>
+            <li><strong>Optional:</strong> membership plan, WhatsApp invite on Links, custom CSS for brand colors.</li>
+        </ol>
+        <div class="warning-box">
+            <strong>Do not</strong> fork kcnj-prod into a Unite-India-only codebase. Their site is simpler than ours. A second static HTML tree would throw away ticketing, donations, and admin. One tenant, one platform.
+        </div>
+    </div>
+
+    <h2 id="effort">9. Effort and phases</h2>
+    <div class="section-container">
+        <div class="section-header">Estimated effort (content vs product)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Phase</th>
+                    <th>Work</th>
+                    <th>Code change?</th>
+                    <th>Effort</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>0 — Content tenant</td>
+                    <td>Org record, settings preset, About, team, gallery, 3–5 events, contact, domain</td>
+                    <td>No</td>
+                    <td>1–3 days with assets in hand</td>
+                </tr>
+                <tr>
+                    <td>1 — Donate as they have it</td>
+                    <td>Givebutter campaign <em>or</em> Zeffy URL on existing donate button / Links item</td>
+                    <td>No (or a one-line URL prop if wrapping Zeffy in the existing button component)</td>
+                    <td>0.5–1 day</td>
+                </tr>
+                <tr>
+                    <td>2 — Tenant-admin donation config</td>
+                    <td>Campaign ID, provider, show Donate in header/hero, no hardcoded fallback campaign</td>
+                    <td>Yes — settings DTO + form + donate components</td>
+                    <td>2–5 days</td>
+                </tr>
+                <tr>
+                    <td>3 — Native Zeffy checkout</td>
+                    <td>Use existing <code>ZEFFY</code> enum in EventForm and org donate instead of Givebutter</td>
+                    <td>Yes</td>
+                    <td>1–2 weeks if receipts must stay in Zeffy</td>
+                </tr>
+                <tr>
+                    <td>4 — Program landings</td>
+                    <td>Melam / Chilanka / Paattupetti / NJMCL pages</td>
+                    <td>Optional CMS</td>
+                    <td>3–7 days</td>
+                </tr>
+                <tr>
+                    <td>5 — Fitness / volunteer CRM</td>
+                    <td>New modules</td>
+                    <td>Yes</td>
+                    <td>Weeks; not needed to replace uniteindia.org</td>
+                </tr>
+            </tbody>
+        </table>
+        <p><strong>Launch recommendation:</strong> Phase 0 + Phase 1 only. Phases 2–3 are platform improvements that also help every other nonprofit tenant. Phases 4–5 are nice-to-haves.</p>
+    </div>
+
+    <h2 id="recommendation">10. Recommendation</h2>
+    <div class="section-container strength">
+        <div class="section-header">Conclusion</div>
+        <ol>
+            <li><strong>Feasibility is high.</strong> Unite India is a static nonprofit brochure with Zeffy bolted on. Our platform already is a dynamic, admin-configurable version of that site plus ticketing, membership, gallery, and team.</li>
+            <li><strong>Do not rebuild their HTML.</strong> Create a tenant, load their content, turn on EVENT_ORG (or HYBRID) presets, and point the domain at the existing app.</li>
+            <li><strong>Donation is not missing.</strong> We already have org donate (<code>/donate</code> + Givebutter button) and per-event donate (EventForm fundraiser/charity flags). The configurability gap is that org campaign IDs are environment-based, not tenant-settings fields, and fundraisers auto-select Givebutter rather than Zeffy.</li>
+            <li><strong>To keep their current donate UX immediately:</strong> point the donate button at the existing Zeffy form. To align with the rest of the platform: migrate the org campaign to Givebutter.</li>
+            <li><strong>Optional later product work</strong> (header Donate toggle, tenant donation provider, Zeffy as selectable zero-fee provider) is useful for every nonprofit tenant, not Unite-India-specific.</li>
+            <li><strong>No application changes were made</strong> for this study.</li>
+        </ol>
+    </div>
+
+    <h2>Appendix — key files (our side)</h2>
+    <div class="section-container">
+        <div class="section-header">Code references used in this analysis</div>
+        <ul>
+            <li><code>src/app/donate/page.tsx</code> — org donation page</li>
+            <li><code>src/components/GivebutterDonateButton.tsx</code> — org donate button (env campaign ID)</li>
+            <li><code>src/components/GivebutterWidget.tsx</code> — embedded widget</li>
+            <li><code>src/lib/donation/utils.ts</code> — donation-based event detection</li>
+            <li><code>src/components/EventForm.tsx</code> — fundraiser / charity / Givebutter campaign fields</li>
+            <li><code>src/types/index.ts</code> — <code>TenantSettingsDTO</code>, <code>PaymentProviderType.ZEFFY</code> / <code>GIVEBUTTER</code></li>
+            <li><code>src/lib/siteTypePresets.ts</code> — EVENT_ORG / SPORTS_TEAM / CHURCH / HYBRID</li>
+            <li><code>src/components/Header.tsx</code> — tenant-toggled nav catalog (no Donate item today)</li>
+            <li><code>src/app/admin/tenant-management/components/TenantSettingsForm.tsx</code> — header/homepage flags</li>
+        </ul>
+    </div>
+</body>
+</html>

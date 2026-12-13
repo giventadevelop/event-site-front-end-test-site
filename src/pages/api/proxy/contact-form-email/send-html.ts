@@ -3,6 +3,9 @@ import { sendContactFormHtmlEmail } from '@/lib/sendContactFormHtmlEmail';
 import { CONTACT_FORM_EMAIL_TYPE } from '@/lib/contactForm';
 import type { TenantEmailAddressDTO } from '@/types';
 
+/** Public contact inbox. A confirmation copy also goes to the visitor's email. */
+const PUBLIC_CONTACT_INBOX = 'sales@giventa.com';
+
 /**
  * Public contact-form HTML email sender.
  *
@@ -61,6 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       bodyImageUrls,
       footerImageUrl: footerImageUrl || undefined,
       emailType,
+      adminEmail: PUBLIC_CONTACT_INBOX,
     });
 
     res.status(200).json({

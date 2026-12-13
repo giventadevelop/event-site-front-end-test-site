@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { notFound } from 'next/navigation';
 import { fetchWithJwtRetry } from '@/lib/proxyHandler';
 import { getTenantId, getAppUrl, getApiBaseUrl } from '@/lib/env';
 
@@ -19,6 +20,8 @@ interface EventData {
   timezone?: string;
   location?: string;
   venueName?: string;
+  tenantId?: string;
+  isActive?: boolean;
 }
 
 interface TicketType {
@@ -81,13 +84,13 @@ function getApiBase() {
   try {
     console.log('[CheckoutServerData] Fetching event data server-side for eventId:', eventId);
 
-    // Fetch event details - using fetchWithJwtRetry per cursor rules
+    // Tenant-scoped event load. Missing / wrong-tenant / inactive → notFound; 5xx stays error UI.
     let eventRes;
     try {
       eventRes = await fetchWithJwtRetry(
-        `${getApiBase()}/api/event-details/${eventId}`,
+        `${getApiBase()}/api/event-details/${eventId}?tenantId.equals=${encodeURIComponent(tenantId)}`,
         {
-          cache: 'no-store', // Don't cache at fetch level, Next.js cache() handles it
+          cache: 'no-store',
         }
       );
     } catch (fetchError) {
@@ -95,11 +98,29 @@ function getApiBase() {
       throw new Error('Unable to connect to the server. Please check your internet connection and try again.');
     }
 
-    if (!eventRes.ok) {
+    if (eventRes.status >= 500) {
       throw new Error(`Failed to fetch event: ${eventRes.status}`);
     }
 
+    if (!eventRes.ok) {
+      console.warn('[CheckoutServerData] Event not found for checkout:', { eventId, tenantId, status: eventRes.status });
+      notFound();
+    }
+
     const event: EventData = await eventRes.json();
+
+    if (
+      (event.tenantId != null && event.tenantId !== '' && event.tenantId !== tenantId) ||
+      event.isActive === false
+    ) {
+      console.warn('[CheckoutServerData] Event not valid for checkout (wrong tenant/inactive):', {
+        eventId,
+        tenantId,
+        foundTenantId: event.tenantId,
+        isActive: event.isActive,
+      });
+      notFound();
+    }
 
     // Fetch ticket types (only active ones)
     // Use JHipster criteria syntax: field.operation=value

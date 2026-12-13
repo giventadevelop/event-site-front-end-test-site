@@ -1,0 +1,90 @@
+---
+description: Hibernate @Lob on PostgreSQL TEXT stores OID numbers, causing competition GET 500s (Unable to access lob stream). Seed results via SQL with NULL or lo_from_bytea; never write plain text into those columns. Confirm the event id before insert. Discipline enum is ART not PAINTING.
+globs: scripts/sql/**/*.sql, scripts/seed-*competition*.mjs, src/app/**/competitions/**, src/components/competitions/**
+alwaysApply: false
+---
+
+# Hibernate @Lob vs PostgreSQL TEXT (competition results)
+
+## What this is
+
+The Spring backend (`adwiise-agent-service`) maps several **String** fields with **`@Lob`**. Liquibase created those columns as PostgreSQL **`text`**. Hibernate’s PostgreSQL dialect still treats `@Lob` as a **large object (OID)** and writes the OID integer into the TEXT column (e.g. `231945`).
+
+If that row in `pg_largeobject` is missing (dump/restore, `vacuumlo`, a DB that never had the object), every GET that hydrates the entity returns **500**:
+
+- `Unable to access lob stream`
+- `Bad value for type long : <actual markdown or JSON>` (column was later overwritten with real text)
+
+This is **not** a Next.js / proxy bug. The public Result panel stays empty because `/api/event-competitions` or `/api/event-competition-results` (or content-blocks) 500.
+
+**September 2026 (KCNJ event 40):** flyer winners were saved on **event 37**, not 40. Event 40 had settings + content-block stubs only. Combined with the LOB 500s, Result looked “missing” even though some rows existed.
+
+## Affected columns (do not treat as ordinary TEXT through Hibernate)
+
+| Table | Column | Nullable |
+|----|-----|----|
+| `event_competition` | `description`, `judgment_criteria_json`, `rules_markdown` | yes |
+| `event_competition_result` | `prize_details`, `notes` | yes |
+| `event_competition_settings` | `eligibility_text` | yes |
+| `event_competition_content_block` | `body_markdown` | **NOT NULL** |
+| `event_competition_day` | (description `@Lob`) | yes |
+
+Detect dangling OIDs:
+
+```sql
+SELECT id, description FROM event_competition WHERE description ~ '^[0-9]+$';
+```
+
+## Seeding / repairing data
+
+- **Confirm `event_id`** before insert. List `event_details` for the tenant and match title/date; do not assume the flyer belongs to the URL you have open.
+- **Nullable `@Lob` columns:** store **`NULL`**. Empty string `''` can still fail OID parse. Do not write human text into these columns until the Java mapping is fixed.
+- **`body_markdown` (NOT NULL):** create a real large object and store the OID as text:
+
+```sql
+SELECT lo_from_bytea(0, convert_to('Congratulations to all the winners!', 'UTF8'));
+-- then UPDATE ... SET body_markdown = '<oid>'::text
+```
+
+- **Do not** `UPDATE body_markdown = '[]'` or markdown via SQL. Hibernate will try to parse that string as a `long` OID.
+- **REST POST** of competitions/results with `description` / `notes` / `prizeDetails` often **500 on commit** for the same reason. Prefer SQL in [scripts/sql/fix-event-40-painting-results.sql](mdc:scripts/sql/fix-event-40-painting-results.sql) + [scripts/sql/fix-event-40-content-block-lobs.sql](mdc:scripts/sql/fix-event-40-content-block-lobs.sql), then verify GET.
+
+```typescript
+// ✅ DO: omit @Lob strings on POST (null), or seed via SQL
+{ name: 'Group A (Ages 4-6)', competitionType: 'INDIVIDUAL', /* no description */ }
+
+// ❌ DON'T: send markdown/notes that Hibernate will persist as OID
+{ notes: 'Parsippany Onam 2026 …', prizeDetails: '' }
+```
+
+## Other backend traps on the same flow
+
+- **`disciplineCode` enum** is `SONG | SPEECH | DANCE | MUSIC | SPORTS | ART | OTHER`. There is **no `PAINTING`**. Invalid value → GET 500 `No enum constant …CompetitionDisciplineCode.PAINTING`. Use `ART` for painting contests.
+- **Hibernate 2nd-level cache:** a raw SQL `UPDATE event_details` is **not** visible on GET until a JPA `PUT` of the entity (or an app restart). Title/caption changes should go through `PUT /api/event-details/{id}` with the full DTO.
+
+## Real fix (backend — applied in `adwiise-agent-service`)
+
+Competition `@Lob` Strings now match FocusGroup: no `@Lob`, `@Column(..., columnDefinition = "TEXT")`.
+
+- Entities: `EventCompetition`, `EventCompetitionResult`, `EventCompetitionContentBlock`, `EventCompetitionSettings`, `EventCompetitionDay`
+- Liquibase: `20260902010000_fix_event_competition_lob_text.xml` (`modifyDataType` to `text`, plus a PostgreSQL pass that replaces leftover numeric OIDs with `lo_get` bytes or NULL)
+
+**Requires rebuilding/restarting the Java service.** After that JAR is running, REST POST of description/notes/bodyMarkdown stores real strings (verified 2026-09-02: event 40 competitions 17-19, results 20-28, content-block 7).
+
+**Local Liquibase:** the Java container is running with `SPRING_LIQUIBASE_ENABLED=false`. `DATABASECHANGELOG` has no `20260902%` rows (last entries are from 2025-06-22). Columns were already `text`; the live fix is the Hibernate mapping (drop `@Lob`), not a schema change. Other environments only run the changelog if Liquibase is enabled.
+
+**Also:** `@Size` cannot sit on an enum field. `EventCompetition.disciplineCode` had `@Size(max = 32)` next to `@Enumerated`; Hibernate Validator then failed persist with `TransactionSystemException` (nextval, no INSERT). Removed `@Size`; column length remains 32. Use `ART` for painting, never `PAINTING`.
+
+Call pattern (no Next proxy): `getServiceJwt` + `apiFetch` from [migration-api-lib.mjs](mdc:scripts/mosc-in-migration/migration-api-lib.mjs) (`Authorization` + `X-Tenant-ID`), same as [nextjs_api_routes.mdc](mdc:.cursor/rules/nextjs_api_routes.mdc) `fetchWithJwtRetry`. Seed: [seed-event-40-painting-results.mjs](mdc:scripts/seed-event-40-painting-results.mjs).
+
+Do not copy KCNJ-only seed SQL into other Next.js tenant apps. The mapping lives in `adwiise-agent-service` only; every frontend that talks to that API gets the fix when the service is deployed.
+
+## Verify after a seed
+
+```
+GET /api/event-competitions?eventId.equals={id}          → 200
+GET /api/event-competition-results?eventId.equals={id}&isPublished.equals=true → 200
+GET /api/event-competition-content-blocks?eventId.equals={id} → 200
+```
+
+Then open `/events/{id}` Result and `/events/{id}/competitions/winners`.

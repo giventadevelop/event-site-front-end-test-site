@@ -4,6 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Facebook, Twitter, Linkedin, Youtube, ArrowUp, Mail, Phone, MapPin } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { useTenantSettings } from "@/components/TenantSettingsProvider";
+import { formatTenantFooterAddress } from "@/lib/resolveTenantOrganizationIdentity";
+import { FooterContactCopyButton } from "@/components/FooterContactCopyButton";
 
 // Back-to-top button component with comprehensive styling
 const BackToTopButton = () => {
@@ -61,6 +64,17 @@ const BackToTopButton = () => {
 };
 
 const Footer = () => {
+  const { settings, organization, organizationIdentity } = useTenantSettings();
+  const contactEmail =
+    organization?.contactEmail?.trim() || settings?.email?.trim() || '';
+  const contactPhone =
+    organization?.contactPhone?.trim() || settings?.phoneNumber?.trim() || '';
+  const addressLines = formatTenantFooterAddress(
+    organizationIdentity,
+    organization?.organizationName
+  );
+  const addressCopyText = addressLines.join('\n');
+
   return (
     <footer id="contact" className="bg-gray-900 text-gray-300 footer-edge-to-edge mt-20">
       {/* Main Footer Content */}
@@ -161,48 +175,52 @@ const Footer = () => {
               <h6 className="text-white font-inter font-semibold text-lg mb-6 tracking-wide">Get in Touch</h6>
 
               <div className="space-y-4">
-                <div className="flex items-start space-x-3">
-                  <MapPin size={18} className="text-blue-400 mt-1 flex-shrink-0" strokeWidth={2} />
-                  <p className="text-gray-400 font-inter text-sm leading-relaxed">
-                    123 Charity Lane<br />
-                    Hope City, HC 12345<br />
-                    United States
-                  </p>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <Phone size={18} className="text-blue-400 flex-shrink-0" strokeWidth={2} />
-                  <div className="space-y-1">
-                    <p>
-                      <a
-                        href="tel:+15551234567"
-                        className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white"
-                      >
-                        +1 (555) 123-4567
-                      </a>
-                    </p>
-                    <p>
-                      <a
-                        href="tel:+18005551234"
-                        className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white"
-                      >
-                        1-800-555-1234 (Toll Free)
-                      </a>
-                    </p>
+                {addressLines.length > 0 && (
+                  <div className="flex items-start space-x-3">
+                    <MapPin size={18} className="text-blue-400 mt-1 flex-shrink-0" strokeWidth={2} />
+                    <div className="text-gray-400 font-inter text-sm leading-relaxed min-w-0 flex-1">
+                      <span className="footer-contact-first-line">
+                        <span>{addressLines[0]}</span>
+                        <FooterContactCopyButton value={addressCopyText} label="address" />
+                      </span>
+                      {addressLines.slice(1).map((line, index) => (
+                        <span key={`${line}-${index}`} className="block">
+                          {line}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="flex items-center space-x-3">
-                  <Mail size={18} className="text-blue-400 flex-shrink-0" strokeWidth={2} />
-                  <p>
-                    <a
-                      href="mailto:contact@charityorg.com"
-                      className="text-blue-400 hover:text-blue-300 font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-blue-300"
-                    >
-                      contact@charityorg.com
-                    </a>
-                  </p>
-                </div>
+                {contactPhone && (
+                  <div className="flex items-center space-x-3">
+                    <Phone size={18} className="text-blue-400 flex-shrink-0" strokeWidth={2} />
+                    <span className="footer-contact-first-line min-w-0 flex-1">
+                      <a
+                        href={`tel:${contactPhone.replace(/\s/g, '')}`}
+                        className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white min-w-0"
+                      >
+                        {contactPhone}
+                      </a>
+                      <FooterContactCopyButton value={contactPhone} label="phone number" />
+                    </span>
+                  </div>
+                )}
+
+                {contactEmail && (
+                  <div className="flex items-center space-x-3">
+                    <Mail size={18} className="text-blue-400 flex-shrink-0" strokeWidth={2} />
+                    <span className="footer-contact-first-line min-w-0 flex-1">
+                      <a
+                        href={`mailto:${contactEmail}`}
+                        className="text-blue-400 hover:text-blue-300 font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-blue-300 min-w-0"
+                      >
+                        {contactEmail}
+                      </a>
+                      <FooterContactCopyButton value={contactEmail} label="email address" />
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 

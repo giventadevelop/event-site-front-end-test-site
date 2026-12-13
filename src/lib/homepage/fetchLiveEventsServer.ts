@@ -29,8 +29,7 @@ function isLiveToday(event: EventDetailsDTO, today: Date): boolean {
 }
 
 /**
- * Server-only: events happening today for homepage "Live Events" SSR / later wiring.
- * Only returns rows with a resolvable media URL (classic UI expects `media.fileUrl`).
+ * Server-only: fetch events happening today for homepage "Live Events".
  */
 export async function fetchLiveEventsForHomepageServer(): Promise<FeaturedEventWithMedia[]> {
   try {
@@ -67,16 +66,18 @@ export async function fetchLiveEventsForHomepageServer(): Promise<FeaturedEventW
           { cache: 'no-store' }
         );
         const mediaRows = mediaResponse.ok ? normalizeEventMediasList(await mediaResponse.json()) : [];
-        const chosenMedia = mediaRows.find((row) => mediaImageUrl(row));
-        if (!chosenMedia) continue;
-
+        const chosenMedia = mediaRows.find((row) => mediaImageUrl(row)) ?? null;
         liveItems.push({
           event,
           media: chosenMedia,
           imageUrl: mediaImageUrl(chosenMedia) ?? null,
         });
       } catch {
-        // skip event if media load fails
+        liveItems.push({
+          event,
+          media: null,
+          imageUrl: null,
+        });
       }
     }
 

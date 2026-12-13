@@ -1,25 +1,24 @@
 'use client';
 
 import { useLayoutEffect } from 'react';
-import HomeParticleBackground from '@/components/HomeParticleBackground';
 
 type SubpageHomeDesignBackgroundProps = {
-  /** Body class for page-specific header + text overrides (e.g. `gallery-page-background`) */
-  bodyClass: string;
+  /** Optional body class for page-specific overrides (e.g. `membership-page-background`) */
+  bodyClass?: string;
 };
 
 /**
- * Applies the homepage design system to public subpages (see design.md).
+ * Optional page-specific body class only.
+ * `modernist-home` + `organic-home` are owned by root layout SSR + PublicOrganicDesignBody.
  */
 export default function SubpageHomeDesignBackground({ bodyClass }: SubpageHomeDesignBackgroundProps) {
   useLayoutEffect(() => {
-    document.body.classList.add('home-page-background');
+    if (!bodyClass) return;
     document.body.classList.add(bodyClass);
     return () => {
-      document.body.classList.remove('home-page-background');
       document.body.classList.remove(bodyClass);
     };
   }, [bodyClass]);
 
-  return <HomeParticleBackground />;
+  return null;
 }

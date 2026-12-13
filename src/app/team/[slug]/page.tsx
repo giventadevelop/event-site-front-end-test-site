@@ -4,13 +4,14 @@ import SquadMemberCard from '@/components/squad/SquadMemberCard';
 import { parseTeamGroupsResponse } from '@/lib/parseTeamGroupsResponse';
 import { parseTeamMembersResponse } from '@/lib/parseTeamMembersResponse';
 import styles from '@/components/squad/SquadRosterSection.module.css';
+import { getAppUrlFromRequestHeaders } from '@/lib/env';
 
 interface TeamSlugPageProps {
   params: Promise<{ slug: string }>;
 }
 
 async function fetchGroupBySlug(slug: string) {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = await getAppUrlFromRequestHeaders();
   const params = new URLSearchParams({
     'slug.equals': slug,
     'isActive.equals': 'true',
@@ -23,7 +24,7 @@ async function fetchGroupBySlug(slug: string) {
 }
 
 async function fetchMembersForGroup(groupId: number) {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = await getAppUrlFromRequestHeaders();
   const params = new URLSearchParams({
     'teamGroupId.equals': String(groupId),
     'isActive.equals': 'true',

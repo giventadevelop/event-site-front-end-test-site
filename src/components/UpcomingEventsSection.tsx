@@ -1,5 +1,6 @@
 'use client';
 
+import { eventPath } from '@adwiise/site-features/events';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HomeSectionRail } from '@/components/HomeSectionRail';
 import { HomeSectionTitle } from '@/components/HomeSectionTitle';
@@ -7,12 +8,280 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { EventWithMedia, EventDetailsDTO } from "@/types";
 import { formatInTimeZone } from 'date-fns-tz';
-import { isRecurringEvent, getNextOccurrenceDate } from '@/lib/eventUtils';
+import {
+  isRecurringEvent,
+  getNextOccurrenceDate,
+  formatEventListingDateLabel,
+} from '@/lib/eventUtils';
 import { isDonationBasedEvent, isTicketedFundraiserEvent } from '@/lib/donation/utils';
 import { resolveBuyTicketsTarget, resolveRegisterTarget } from '@/lib/eventcube/utils';
 import { getTenantId } from '@/lib/env';
 import { useDeferredFetch } from '@/hooks/usePageReady';
+import { useSilentListingRefresh } from '@/hooks/useSilentListingRefresh';
 import { getHomepageCacheKey } from '@/lib/homepageCacheKeys';
+import { normalizeEventMediasList } from '@/lib/homepage/homepageApiNormalize';
+import { mediaImageUrl } from '@/lib/homepage/featuredEvents';
+import { CopyFieldButton } from '@/components/CopyFieldButton';
+import { ShareButton } from '@/components/ShareButton';
+
+/**
+ * Same preference order as Featured Events: homepage hero → featured image →
+ * hero → flyer → any displayable media URL (presign-aware).
+ * Do not pass tenantId.equals — the proxy injects it.
+ */
+async function resolveUpcomingEventThumbnail(eventId: number | string): Promise<string | undefined> {
+  const queries = [
+    `eventId.equals=${eventId}&isHomePageHeroImage.equals=true&size=5`,
+    `eventId.equals=${eventId}&isFeaturedEventImage.equals=true&size=5`,
+    `eventId.equals=${eventId}&isHeroImage.equals=true&size=5`,
+    `eventId.equals=${eventId}&eventFlyer.equals=true&size=5`,
+    `eventId.equals=${eventId}&size=20`,
+  ];
+
+  for (const query of queries) {
+    try {
+      const res = await fetch(`/api/proxy/event-medias?${query}`, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const rows = normalizeEventMediasList(await res.json());
+      for (const row of rows) {
+        const url = mediaImageUrl(row);
+        if (url) return url;
+      }
+    } catch {
+      /* try next query */
+    }
+  }
+  return undefined;
+}
+
+function cachedEventsMissingThumbnails(data: unknown): boolean {
+  if (!Array.isArray(data) || data.length === 0) return false;
+  return data.some((event) => {
+    const url = (event as EventWithMedia)?.thumbnailUrl;
+    return !url || typeof url !== 'string' || !url.trim();
+  });
+}
+
+export type UpcomingEventsSectionVariant = 'default' | 'modernist';
+
+function admissionLabel(event: EventDetailsDTO | EventWithMedia): string {
+  const raw = (event.admissionType || '').toUpperCase();
+  if (raw.includes('DONAT') || raw.includes('CHARITY')) return 'Charity';
+  if (raw.includes('TICKET') || raw.includes('PAID')) return 'Ticketed';
+  if (raw.includes('FREE') || !raw) return 'Free';
+  return event.admissionType || 'Free';
+}
+
+function IconDetails() {
+  return (
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+    </svg>
+  );
+}
+
+function IconTicket() {
+  return (
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+    </svg>
+  );
+}
+
+function IconRegister() {
+  return (
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+    </svg>
+  );
+}
+
+function IconDonate() {
+  return (
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+    </svg>
+  );
+}
+
+function IconCalendar() {
+  return (
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="2" strokeWidth={2} />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 3v4M16 3v4M3 10h18" />
+    </svg>
+  );
+}
+
+function toGoogleCalendarDate(date: string, time: string) {
+  if (!date || !time) return '';
+  const [year, month, day] = date.split('T')[0].split('-');
+  let [hour, minute] = time.split(':');
+  let ampm = '';
+  if (minute && minute.includes(' ')) {
+    [minute, ampm] = minute.split(' ');
+  }
+  let h = parseInt(hour, 10);
+  if (isNaN(h)) h = 0;
+  if (ampm && ampm.toUpperCase() === 'PM' && h !== 12) h += 12;
+  if (ampm && ampm.toUpperCase() === 'AM' && h === 12) h = 0;
+  const min = minute && !isNaN(parseInt(minute, 10)) ? String(parseInt(minute, 10)).padStart(2, '0') : '00';
+  return `${year}${month}${day}T${String(h).padStart(2, '0')}${min}00`;
+}
+
+function googleCalendarLink(event: Pick<EventDetailsDTO, 'title' | 'description' | 'location' | 'startDate' | 'endDate' | 'startTime' | 'endTime'>): string | null {
+  if (!event.startDate || !event.startTime) return null;
+  const start = toGoogleCalendarDate(event.startDate, event.startTime);
+  const end = toGoogleCalendarDate(event.endDate || event.startDate, event.endTime || event.startTime);
+  if (!start || !end) return null;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title || '')}&dates=${start}/${end}&details=${encodeURIComponent(event.description || '')}&location=${encodeURIComponent(event.location || '')}`;
+}
+
+function ModernistUpcomingEventCard({
+  event,
+  isUpcomingEvents,
+  formatDate,
+  formatTime,
+}: {
+  event: EventWithMedia;
+  isUpcomingEvents: boolean;
+  formatDate: (dateString: string, timezone?: string) => string;
+  formatTime: (time: string) => string;
+}) {
+  const registerTarget = isUpcomingEvents ? resolveRegisterTarget(event) : null;
+  const showRegister = registerTarget != null;
+  const buyTicketsTarget = isUpcomingEvents ? resolveBuyTicketsTarget(event) : null;
+  const showDonation =
+    isUpcomingEvents && isDonationBasedEvent(event) && !isTicketedFundraiserEvent(event);
+  const calendarLink = isUpcomingEvents ? googleCalendarLink(event) : null;
+
+  return (
+    <article className="mh-event-card">
+      <figure className="mh-event-card-media">
+        <Image
+          src={event.thumbnailUrl || '/images/default event image.png'}
+          alt={event.title || 'Event image'}
+          width={1600}
+          height={900}
+          sizes="100vw"
+          className="mh-event-card-media-img"
+        />
+        {!isUpcomingEvents && <span className="mh-event-card-badge">Past Event</span>}
+      </figure>
+
+      <div className="mh-event-card-body">
+        <div className="mh-event-card-meta">
+          <span className="mh-event-card-date">
+            {formatEventListingDateLabel(event, formatDate)}
+          </span>
+          <span className="mh-event-card-admission">{admissionLabel(event)}</span>
+        </div>
+
+        <h3>{event.title}</h3>
+
+        {event.caption && <p className="mh-event-card-caption">{event.caption}</p>}
+
+        {(event.location || event.startTime) && (
+          <p className="mh-event-card-where">
+            {event.location}
+            {event.location && event.startTime && ' · '}
+            {event.startTime &&
+              `${formatTime(event.startTime)}${event.endTime ? ` – ${formatTime(event.endTime)}` : ''}`}
+            {event.location && (
+              <span className="mh-event-card-loc-tools">
+                <CopyFieldButton
+                  value={event.location || ''}
+                  label="address"
+                  className="mh-event-icon-btn mh-event-icon-btn--copy"
+                />
+                {event.id != null && (
+                  <ShareButton
+                    url={eventPath(event)}
+                    title={event.title || 'Event'}
+                    text={event.title || 'Event'}
+                  />
+                )}
+              </span>
+            )}
+          </p>
+        )}
+
+        {event.description && (
+          <p className="mh-event-card-desc mh-event-card-desc--clamp">{event.description}</p>
+        )}
+
+        <div className="mh-event-card-actions">
+          <Link
+            href={eventPath(event)}
+            className="mh-btn mh-btn-details"
+            title="See Event Details"
+            aria-label="See Event Details"
+          >
+            <IconDetails />
+            See Event Details
+          </Link>
+
+          {calendarLink && (
+            <a
+              href={calendarLink}
+              className="mh-btn mh-btn-calendar"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Add to Calendar"
+              aria-label="Add to Calendar"
+            >
+              <IconCalendar />
+              Add to Calendar
+            </a>
+          )}
+
+          {showRegister && registerTarget && (
+            <Link
+              href={registerTarget.href}
+              className="mh-btn mh-btn-register"
+              title="Register"
+              aria-label="Register"
+              {...(registerTarget.kind === 'external'
+                ? { target: '_blank', rel: 'noopener noreferrer' }
+                : {})}
+            >
+              <IconRegister />
+              Register
+            </Link>
+          )}
+
+          {buyTicketsTarget && (
+            <Link
+              href={buyTicketsTarget.href}
+              className="mh-btn mh-btn-tickets"
+              title="Buy Tickets"
+              aria-label="Buy Tickets"
+              {...(buyTicketsTarget.kind === 'external'
+                ? { target: '_blank', rel: 'noopener noreferrer' }
+                : {})}
+            >
+              <IconTicket />
+              Get tickets
+            </Link>
+          )}
+
+          {showDonation && (
+            <Link
+              href={`/events/${event.id}/donation`}
+              className="mh-btn mh-btn-donate"
+              title="Make a Donation"
+              aria-label="Make a Donation"
+            >
+              <IconDonate />
+              Donate
+            </Link>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
 
 // Component to handle event image loading errors and hide container when image fails
 function EventImageWithErrorHandling({
@@ -195,7 +464,9 @@ function UpcomingEventGlassCard({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                 </div>
-                <span className="text-lg font-semibold">{formatDate(event.startDate, event.timezone)}</span>
+                <span className="text-lg font-semibold">
+                  {formatEventListingDateLabel(event, formatDate)}
+                </span>
               </div>
               <div className="flex w-full items-start gap-3 text-gray-700">
                 <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl bg-green-100 transition-transform duration-300 group-hover:scale-110">
@@ -215,14 +486,24 @@ function UpcomingEventGlassCard({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                   </div>
-                  <span className="text-lg font-semibold">{event.location}</span>
+                  <span className="text-lg font-semibold inline-flex flex-wrap items-center gap-2">
+                    {event.location}
+                    <CopyFieldButton value={event.location} label="address" />
+                    {event.id != null && (
+                      <ShareButton
+                        url={eventPath(event)}
+                        title={event.title || 'Event'}
+                        text={event.title || 'Event'}
+                        />
+                    )}
+                  </span>
                 </div>
               )}
             </div>
 
             <div className="mt-auto flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
               <Link
-                href={`/events/${event.id}`}
+                href={eventPath(event)}
                 onClick={(e) => e.stopPropagation()}
                 className="flex h-14 flex-shrink-0 items-center justify-center gap-3 self-start rounded-xl bg-green-100 px-6 transition-all duration-300 hover:scale-105 hover:bg-green-200"
                 title="See Event Details"
@@ -242,24 +523,24 @@ function UpcomingEventGlassCard({
                   const registerTarget = resolveRegisterTarget(event);
                   if (!registerTarget) return null;
                   return (
-                    <Link
-                      href={registerTarget.href}
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-block transition-transform hover:scale-105"
-                      title="Register Here"
-                      aria-label="Register Here"
-                      {...(registerTarget.kind === 'external'
-                        ? { target: '_blank', rel: 'noopener noreferrer' }
-                        : {})}
-                    >
-                      <img
-                        src="/images/register_here_button.jpg"
-                        alt="Register Here"
-                        className="h-[70px] w-[200px] max-w-full object-contain"
-                        width={200}
-                        height={70}
-                      />
-                    </Link>
+                  <Link
+                    href={registerTarget.href}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-block transition-transform hover:scale-105"
+                    title="Register Here"
+                    aria-label="Register Here"
+                    {...(registerTarget.kind === 'external'
+                      ? { target: '_blank', rel: 'noopener noreferrer' }
+                      : {})}
+                  >
+                    <img
+                      src="/images/register_here_button.jpg"
+                      alt="Register Here"
+                      className="h-[70px] w-[200px] max-w-full object-contain"
+                      width={200}
+                      height={70}
+                    />
+                  </Link>
                   );
                 })()}
 
@@ -324,7 +605,15 @@ function UpcomingEventGlassCard({
   );
 }
 
-const UpcomingEventsSection: React.FC = () => {
+const UpcomingEventsSection: React.FC<{
+  variant?: UpcomingEventsSectionVariant;
+  /** When false, hide the section if there are no upcoming events (homepage uses Featured instead). */
+  fallbackToPast?: boolean;
+}> = ({
+  variant = 'default',
+  fallbackToPast = true,
+}) => {
+  const isModernist = variant === 'modernist';
   const [events, setEvents] = useState<EventWithMedia[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
@@ -334,9 +623,26 @@ const UpcomingEventsSection: React.FC = () => {
   // This section mounts after TenantSettings loads, adding natural delay on top
   const shouldFetch = useDeferredFetch(300);
 
-  // Cache key for sessionStorage (env-prefixed so local/dev/prod are separate)
-  const CACHE_KEY = getHomepageCacheKey('homepage_events_cache');
+  // Bump when listing thumbnail resolution changes so stale cards without media refetch
+  const CACHE_KEY = getHomepageCacheKey('homepage_events_cache', 7);
   const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+  const [listingRefreshNonce, setListingRefreshNonce] = useState(0);
+  const hasCompletedInitialLoadRef = useRef(false);
+
+  useEffect(() => {
+    if (!loading) {
+      hasCompletedInitialLoadRef.current = true;
+    }
+  }, [loading]);
+
+  useSilentListingRefresh(() => {
+    try {
+      sessionStorage.removeItem(CACHE_KEY);
+    } catch {
+      /* ignore quota / private mode */
+    }
+    setListingRefreshNonce((n) => n + 1);
+  });
 
   // Run cache read before paint so cached data shows immediately (no delay on refresh)
   useLayoutEffect(() => {
@@ -345,13 +651,24 @@ const UpcomingEventsSection: React.FC = () => {
       if (cachedData) {
         const { data, timestamp, isUpcoming } = JSON.parse(cachedData);
         if (Date.now() - timestamp < CACHE_DURATION) {
-          setEvents(data ?? []);
-          setIsUpcomingEvents(isUpcoming !== false);
-          setLoading(false);
+          // Stale cards cached before media flags were set — force a refetch
+          if (cachedEventsMissingThumbnails(data)) {
+            sessionStorage.removeItem(CACHE_KEY);
+            return;
+          }
+          if (!fallbackToPast && isUpcoming === false) {
+            setEvents([]);
+            setIsUpcomingEvents(true);
+            setLoading(false);
+          } else {
+            setEvents(data ?? []);
+            setIsUpcomingEvents(isUpcoming !== false);
+            setLoading(false);
+          }
         }
       }
     } catch (_) { /* ignore */ }
-  }, [CACHE_KEY, CACHE_DURATION]);
+  }, [CACHE_KEY, CACHE_DURATION, fallbackToPast]);
 
   // Array of modern background colors (same as events page)
   const cardBackgrounds = [
@@ -374,28 +691,43 @@ const UpcomingEventsSection: React.FC = () => {
 
   useEffect(() => {
     async function fetchEvents() {
-      // Check cache first (instant, no deferral needed for cached data)
-      try {
-        const cachedData = sessionStorage.getItem(CACHE_KEY);
-        if (cachedData) {
-          const { data, timestamp, isUpcoming } = JSON.parse(cachedData);
-          if (Date.now() - timestamp < CACHE_DURATION) {
-            console.log('✅ Using cached events data');
-            setEvents(data);
-            setIsUpcomingEvents(isUpcoming);
-            setLoading(false);
-            return;
+      const silent = listingRefreshNonce > 0 && hasCompletedInitialLoadRef.current;
+
+      if (!silent) {
+        // Check cache first (instant, no deferral needed for cached data)
+        try {
+          const cachedData = sessionStorage.getItem(CACHE_KEY);
+          if (cachedData) {
+            const { data, timestamp, isUpcoming } = JSON.parse(cachedData);
+            if (Date.now() - timestamp < CACHE_DURATION) {
+              if (cachedEventsMissingThumbnails(data)) {
+                sessionStorage.removeItem(CACHE_KEY);
+              } else if (!fallbackToPast && isUpcoming === false) {
+                setEvents([]);
+                setIsUpcomingEvents(true);
+                setLoading(false);
+                return;
+              } else {
+                console.log('✅ Using cached events data');
+                setEvents(data);
+                setIsUpcomingEvents(isUpcoming);
+                setLoading(false);
+                return;
+              }
+            }
           }
+        } catch (error) {
+          console.warn('Failed to read events cache:', error);
         }
-      } catch (error) {
-        console.warn('Failed to read events cache:', error);
       }
 
       // Defer network request until page is ready + delay
       if (!shouldFetch) return;
 
-      setLoading(true);
-      setFetchError(false);
+      if (!silent) {
+        setLoading(true);
+        setFetchError(false);
+      }
       try {
         // First try to get upcoming events
         // Fetch more events (15) to account for recurring events being grouped into single occurrences
@@ -410,11 +742,31 @@ const UpcomingEventsSection: React.FC = () => {
           'startDate.greaterThanOrEqual': today,
           'isActive.equals': 'true' // Only show active events
         });
+        const runningParams = new URLSearchParams({
+          'tenantId.equals': tenantId,
+          sort: 'startDate,asc',
+          page: '0',
+          size: '15',
+          'startDate.lessThan': today,
+          'endDate.greaterThanOrEqual': today,
+          'isActive.equals': 'true',
+        });
 
-        const upcomingRes = await fetch(`/api/proxy/event-details?${upcomingParams.toString()}`);
+        const [upcomingRes, runningRes] = await Promise.all([
+          fetch(`/api/proxy/event-details?${upcomingParams.toString()}`, { cache: 'no-store' }),
+          fetch(`/api/proxy/event-details?${runningParams.toString()}`, { cache: 'no-store' }),
+        ]);
         if (!upcomingRes.ok) throw new Error('Failed to fetch upcoming events');
         const upcomingEvents: EventDetailsDTO[] = await upcomingRes.json();
-        let upcomingEventList = Array.isArray(upcomingEvents) ? upcomingEvents : [upcomingEvents];
+        const runningEvents: EventDetailsDTO[] = runningRes.ok ? await runningRes.json() : [];
+        const mergedById = new Map<number | string, EventDetailsDTO>();
+        for (const event of [
+          ...(Array.isArray(runningEvents) ? runningEvents : [runningEvents]),
+          ...(Array.isArray(upcomingEvents) ? upcomingEvents : [upcomingEvents]),
+        ]) {
+          if (event?.id != null) mergedById.set(event.id, event);
+        }
+        let upcomingEventList = Array.from(mergedById.values());
 
         // If we have upcoming events, use them
         if (upcomingEventList.length > 0) {
@@ -495,23 +847,14 @@ const UpcomingEventsSection: React.FC = () => {
 
           console.log(`[UpcomingEventsSection] Processed ${processedEvents.length} events (${recurringSeriesMap.size} recurring series, ${processedEvents.length - recurringSeriesMap.size} non-recurring), displaying ${limitedEvents.length} events`);
 
+          if (limitedEvents.length > 0) {
           const eventsWithMedia = await Promise.all(
             limitedEvents.map(async (event: EventDetailsDTO) => {
               try {
-                // First try to find homepage hero image (tenant-scoped)
-                let mediaRes = await fetch(`/api/proxy/event-medias?tenantId.equals=${encodeURIComponent(tenantId)}&eventId.equals=${event.id}&isHomePageHeroImage.equals=true`);
-                let mediaData = await mediaRes.json();
-
-                // If no homepage hero image found, try regular hero image
-                if (!mediaData || mediaData.length === 0) {
-                  mediaRes = await fetch(`/api/proxy/event-medias?tenantId.equals=${encodeURIComponent(tenantId)}&eventId.equals=${event.id}&isHeroImage.equals=true`);
-                  mediaData = await mediaRes.json();
-                }
-
-                if (mediaData && mediaData.length > 0) {
-                  return { ...event, thumbnailUrl: mediaData[0].fileUrl };
-                }
-                return { ...event, thumbnailUrl: undefined };
+                const thumbnailUrl = event.id != null
+                  ? await resolveUpcomingEventThumbnail(event.id)
+                  : undefined;
+                return { ...event, thumbnailUrl };
               } catch {
                 return { ...event, thumbnailUrl: undefined };
               }
@@ -523,7 +866,7 @@ const UpcomingEventsSection: React.FC = () => {
             sessionStorage.setItem(CACHE_KEY, JSON.stringify({
               data: eventsWithMedia,
               timestamp: Date.now(),
-              isUpcoming: true
+              isUpcoming: true,
             }));
           } catch (error) {
             console.warn('Failed to cache events data:', error);
@@ -531,7 +874,16 @@ const UpcomingEventsSection: React.FC = () => {
 
           setEvents(eventsWithMedia);
           setIsUpcomingEvents(true);
-        } else {
+          return;
+          }
+        }
+        {
+          if (!fallbackToPast) {
+            setEvents([]);
+            setIsUpcomingEvents(true);
+            return;
+          }
+
           // No upcoming events, try to get past events
           // Fetch more events (15) to account for recurring events being grouped into single occurrences
           // After processing, we'll limit to 6 events for display
@@ -544,7 +896,7 @@ const UpcomingEventsSection: React.FC = () => {
             'isActive.equals': 'true' // Only show active events
           });
 
-          const pastRes = await fetch(`/api/proxy/event-details?${pastParams.toString()}`);
+          const pastRes = await fetch(`/api/proxy/event-details?${pastParams.toString()}`, { cache: 'no-store' });
           if (!pastRes.ok) throw new Error('Failed to fetch past events');
           const pastEvents: EventDetailsDTO[] = await pastRes.json();
           let pastEventList = Array.isArray(pastEvents) ? pastEvents : [pastEvents];
@@ -569,8 +921,9 @@ const UpcomingEventsSection: React.FC = () => {
               const nextOccurrence = getNextOccurrenceDate(event, todayDate);
 
               if (!nextOccurrence) {
-                console.log(`[UpcomingEventsSection] Skipping recurring past event ${event.id}: No next occurrence found`);
-                return; // Skip if no next occurrence
+                // Series is finished — keep the stored past occurrence
+                processedPastEvents.push(event);
+                return;
               }
 
               // Check if next occurrence is within 1 year
@@ -629,20 +982,10 @@ const UpcomingEventsSection: React.FC = () => {
           const eventsWithMedia = await Promise.all(
             limitedPastEvents.map(async (event: EventDetailsDTO) => {
               try {
-                // First try to find homepage hero image (tenant-scoped)
-                let mediaRes = await fetch(`/api/proxy/event-medias?tenantId.equals=${encodeURIComponent(tenantId)}&eventId.equals=${event.id}&isHomePageHeroImage.equals=true`);
-                let mediaData = await mediaRes.json();
-
-                // If no homepage hero image found, try regular hero image
-                if (!mediaData || mediaData.length === 0) {
-                  mediaRes = await fetch(`/api/proxy/event-medias?tenantId.equals=${encodeURIComponent(tenantId)}&eventId.equals=${event.id}&isHeroImage.equals=true`);
-                  mediaData = await mediaRes.json();
-                }
-
-                if (mediaData && mediaData.length > 0) {
-                  return { ...event, thumbnailUrl: mediaData[0].fileUrl };
-                }
-                return { ...event, thumbnailUrl: undefined };
+                const thumbnailUrl = event.id != null
+                  ? await resolveUpcomingEventThumbnail(event.id)
+                  : undefined;
+                return { ...event, thumbnailUrl };
               } catch {
                 return { ...event, thumbnailUrl: undefined };
               }
@@ -654,7 +997,7 @@ const UpcomingEventsSection: React.FC = () => {
             sessionStorage.setItem(CACHE_KEY, JSON.stringify({
               data: eventsWithMedia,
               timestamp: Date.now(),
-              isUpcoming: false
+              isUpcoming: false,
             }));
           } catch (error) {
             console.warn('Failed to cache events data:', error);
@@ -664,14 +1007,20 @@ const UpcomingEventsSection: React.FC = () => {
           setIsUpcomingEvents(false);
         }
       } catch (err) {
+        if (silent) {
+          console.warn('[UpcomingEventsSection] Silent refresh failed; keeping current listings');
+          return;
+        }
         setFetchError(true);
         setEvents([]);
       } finally {
-        setLoading(false);
+        if (!silent) {
+          setLoading(false);
+        }
       }
     }
     fetchEvents();
-  }, [shouldFetch]);
+  }, [shouldFetch, CACHE_KEY, CACHE_DURATION, listingRefreshNonce, fallbackToPast]);
 
   // Helper to format time with AM/PM
   function formatTime(time: string): string {
@@ -700,6 +1049,20 @@ const UpcomingEventsSection: React.FC = () => {
 
   // Handle fetch error state - return complete section with header
   if (fetchError) {
+    if (isModernist) {
+      return (
+        <section className="mh-section mh-home-events" aria-label="Upcoming events">
+          <div className="mh-section-head">
+            <span className="mh-eyebrow">Events</span>
+            <Link href="/events" className="mh-link">
+              View calendar
+            </Link>
+          </div>
+          <h2 className="mh-h2">Upcoming Events</h2>
+          <p className="mh-empty">Event listings are temporarily unavailable. Please check back soon.</p>
+        </section>
+      );
+    }
     return (
       <section className="py-24 bg-green-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -724,8 +1087,27 @@ const UpcomingEventsSection: React.FC = () => {
     );
   }
 
+  // Homepage: no upcoming listings — Featured Events covers past featured cards instead.
+  if (events.length === 0 && !fallbackToPast) {
+    return null;
+  }
+
   // Handle no events state - return complete section with header
   if (events.length === 0) {
+    if (isModernist) {
+      return (
+        <section className="mh-section mh-home-events" aria-label="Upcoming events">
+          <div className="mh-section-head">
+            <span className="mh-eyebrow">Events</span>
+            <Link href="/events" className="mh-link">
+              View calendar
+            </Link>
+          </div>
+          <h2 className="mh-h2">Upcoming Events</h2>
+          <p className="mh-empty">No events to show right now. Browse the full calendar for more.</p>
+        </section>
+      );
+    }
     return (
       <section className="py-24 bg-green-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -751,6 +1133,47 @@ const UpcomingEventsSection: React.FC = () => {
   }
 
   // Normal render with events
+  if (isModernist) {
+    const title = isUpcomingEvents ? 'Upcoming Events' : 'Past Events';
+    const lede = isUpcomingEvents
+      ? 'Join cultural celebrations and community gatherings — up to six events.'
+      : 'Recent cultural celebrations and community gatherings — up to six events.';
+
+    return (
+      <section className="mh-section mh-home-events" aria-label={title}>
+        <div className="mh-section-head">
+          <span className="mh-eyebrow">Events</span>
+          <Link href="/events" className="mh-link">
+            View calendar
+          </Link>
+        </div>
+        <h2 className="mh-h2 mh-home-events-heading">{title}</h2>
+        <p className="mh-home-events-lede">{lede}</p>
+        <div className="mh-home-events-grid">
+          {events.map((event) => (
+            <ModernistUpcomingEventCard
+              key={event.id}
+              event={event}
+              isUpcomingEvents={isUpcomingEvents}
+              formatDate={formatDate}
+              formatTime={formatTime}
+            />
+          ))}
+        </div>
+        <div className="mh-home-events-more">
+          <Link
+            href="/events"
+            className="mh-btn mh-btn-readmore"
+            title="View all events"
+            aria-label="View all events"
+          >
+            View all events
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="py-16 bg-green-50">
       <HomeSectionRail eyebrow="Events" containerClassName="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -758,12 +1181,12 @@ const UpcomingEventsSection: React.FC = () => {
         <div className="text-center mb-12">
           <HomeSectionTitle
             className="text-3xl md:text-4xl font-bold mb-4"
-            text={isUpcomingEvents ? 'Upcoming Events' : 'Recent Events'}
+            text={isUpcomingEvents ? 'Upcoming Events' : 'Past Events'}
           />
           <p className="home-section-body-text text-lg text-gray-600 max-w-2xl mx-auto">
             {isUpcomingEvents
               ? 'Join us for our upcoming cultural celebrations and community events (showing up to 6 events)'
-              : 'Take a look at our recent events and community gatherings (showing up to 6 events)'
+              : 'Take a look at our past events and community gatherings (showing up to 6 events)'
             }
           </p>
         </div>
@@ -857,5 +1280,4 @@ const UpcomingEventsSection: React.FC = () => {
     </section>
   );
 };
-
 export default UpcomingEventsSection;

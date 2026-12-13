@@ -1,5 +1,6 @@
 'use client';
 
+import { eventPath } from '@adwiise/site-features/events';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -8,6 +9,8 @@ import type { EventDetailsDTO, EventMediaDTO } from '@/types';
 import { useFilteredEvents } from '@/hooks/useFilteredEvents';
 import { useDeferredFetch } from '@/hooks/usePageReady';
 import { EventStripBannerImage } from '@/components/EventStripBannerImage';
+import { CopyFieldButton } from '@/components/CopyFieldButton';
+import { ShareButton } from '@/components/ShareButton';
 
 interface LiveEventWithMedia {
   event: EventDetailsDTO;
@@ -129,7 +132,17 @@ const LiveEventsSection: React.FC = () => {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
                           </div>
-                          <span className="text-xs font-medium truncate">{liveEvent.event.location}</span>
+                          <span className="text-xs font-medium truncate inline-flex items-center gap-1 min-w-0">
+                            {liveEvent.event.location}
+                            <CopyFieldButton value={liveEvent.event.location} label="address" />
+                            {liveEvent.event.id != null && (
+                              <ShareButton
+                                url={eventPath(liveEvent.event)}
+                                title={liveEvent.event.title || 'Event'}
+                                text={liveEvent.event.title || 'Event'}
+                                />
+                            )}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -138,7 +151,7 @@ const LiveEventsSection: React.FC = () => {
                     {/* Action Buttons - compact */}
                     <div className="relative z-10 pt-2 flex flex-col sm:flex-row gap-2 flex-shrink-0">
                       <Link
-                        href={`/events/${liveEvent.event.id}`}
+                        href={eventPath(liveEvent.event)}
                         className="flex-1 flex-shrink-0 h-9 rounded-lg bg-green-100 hover:bg-green-200 flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 min-w-0"
                         title="View Event Details"
                         aria-label="View Event Details"

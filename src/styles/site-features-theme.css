@@ -1,0 +1,266 @@
+/*
+ * Event Site Test theme for @adwiise/site-features.
+ * Level 1 of the theming contract: point the --sf-* tokens at this site's event-flow
+ * tokens (src/styles/public-flow.css), which already follow the home page design.
+ *
+ * Width: package frames (.sf-container, .sf-flyer, .sf-fg-detail, .sf-team) already
+ * use --sf-max-width / --sf-page-inline. Satellite shells that wrap those features
+ * must use the same tokens so 1440p+ gutters stay modest.
+ */
+body .mh-flow-page,
+body.modernist-home {
+  /* Fall back to --mh-* so package UI works on event-detail (no .mh-flow-page). */
+  --sf-font: var(--flow-font, var(--mh-font, inherit));
+  --sf-heading-font: var(--flow-heading-font, var(--mh-font-heading, inherit));
+  --sf-heading-weight: var(--flow-heading-weight, var(--mh-font-heading-weight, 700));
+  --sf-text: var(--flow-text, var(--mh-text, #201e1d));
+  --sf-muted: var(--flow-muted, var(--mh-neutral-700, #57534e));
+  --sf-heading: var(--flow-heading, var(--mh-brand-green, var(--mh-text, #201e1d)));
+  --sf-surface: var(--flow-surface, var(--mh-neutral-100, #f5f5f4));
+  --sf-surface-2: #fff;
+  --sf-row-bg: #fff;
+  --sf-border: var(--flow-border, var(--mh-divider, #d6d3d1));
+  --sf-accent: var(--flow-accent, var(--mh-accent, #c2410c));
+  --sf-accent-hover: var(--flow-accent-hover, var(--mh-accent-600, #9a3412));
+  --sf-on-accent: var(--flow-on-accent, #fff);
+  --sf-accent-2: var(--flow-accent-2, var(--mh-brand-green, #166534));
+  --sf-tint: var(--flow-tint, var(--mh-accent-2-100, #ecfdf5));
+  --sf-radius-card: var(--flow-radius-card, var(--mh-radius-lg, 1rem));
+  --sf-radius-control: var(--flow-radius-control, var(--mh-radius-sm, 0.5rem));
+  --sf-radius-btn: var(--flow-radius-btn, var(--mh-radius-pill, 999px));
+  --sf-shadow: var(--flow-shadow, var(--mh-shadow-md, 0 4px 14px rgba(0, 0, 0, 0.08)));
+  /* Competition CTA pair — solid filled, high-visibility (matches mh-btn-readmore / results) */
+  --sf-competition-cta-bg: #4f46e5;
+  --sf-competition-cta-bg-hover: #4338ca;
+  --sf-competition-cta-border: #4f46e5;
+  --sf-competition-cta-text: #ffffff;
+  --sf-competition-cta-results-bg: #b45309;
+  --sf-competition-cta-results-bg-hover: #92400e;
+  --sf-competition-cta-results-border: #b45309;
+  --sf-competition-cta-results-text: #ffffff;
+  --sf-competition-cta-band-bg: color-mix(in srgb, #eef2ff 78%, transparent);
+  --sf-competition-cta-band-border: color-mix(in srgb, #4f46e5 22%, transparent);
+  /* Competition nav tones align with mh-btn / CTA solids */
+  --sf-competition-nav-register: #2563eb;
+  --sf-competition-nav-catalog: #4f46e5;
+  --sf-competition-nav-winners: #b45309;
+  --sf-competition-nav-rules: #0d9488;
+  --sf-competition-nav-my-regs: #16a34a;
+  /* Catalog card accents (defaults also in package CSS) */
+  --sf-competition-catalog-art: #7c3aed;
+  --sf-competition-catalog-song: #2563eb;
+  --sf-competition-catalog-dance: #e11d48;
+  --sf-competition-catalog-sports: #16a34a;
+}
+
+/* Extra spotlight on event-detail competition CTA band — fill content width */
+body.modernist-home .sf-competition-cta-band:not(.sf-competition-cta-band--compact) {
+  max-width: min(68rem, 100%);
+}
+
+body.modernist-home .sf-competition-cta-band:not(.sf-competition-cta-band--compact) .sf-competition-cta {
+  flex: 1 1 22rem;
+  min-width: min(100%, 22rem);
+}
+
+.sf-page-shell,
+body.modernist-home .mh-sponsors-page .mh-events-body,
+body.modernist-home .mh-calendar-page .mh-events-body,
+body.modernist-home .mh-contact-page .mh-events-body {
+  width: 100%;
+  max-width: var(--sf-max-width, 72rem);
+  margin-inline: auto;
+  padding: 2.5rem var(--sf-page-inline, clamp(1rem, 2.5vw, 2rem)) 3rem;
+  box-sizing: border-box;
+}
+
+@media (max-width: 639px) {
+  .sf-page-shell,
+  body.modernist-home .mh-sponsors-page .mh-events-body,
+  body.modernist-home .mh-calendar-page .mh-events-body,
+  body.modernist-home .mh-contact-page .mh-events-body {
+    padding: 1.5rem var(--sf-page-inline, 0.75rem) 2rem;
+  }
+}
+
+/*
+ * Event Site Test agenda timetable skin.
+ * Package markup (.sf-agenda-*) is unchanged — this proves Level-1 site CSS can
+ * restyle shared features without editing vendor/site-features.
+ */
+body.modernist-home .sf-agenda-program {
+  --sf-agenda-grid: color-mix(in srgb, var(--sf-text, #201e1d) 28%, transparent);
+  gap: 1.25rem;
+}
+
+body.modernist-home .sf-agenda-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--sf-agenda-grid, #9a9590);
+  border-bottom-width: 0;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: color-mix(in srgb, var(--sf-tint, #ecfdf5) 70%, #fff);
+  color: var(--sf-accent-2, var(--sf-heading, #166534));
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+body.modernist-home .sf-agenda-list {
+  gap: 0;
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: var(--sf-agenda-grid, #9a9590);
+  border-radius: 0 0.5rem 0.5rem 0.5rem;
+  overflow: hidden;
+  background: var(--sf-surface-2, #fff);
+  box-shadow: 0 8px 22px rgba(32, 30, 29, 0.06);
+}
+
+body.modernist-home .sf-agenda-item.sf-card,
+body.modernist-home .sf-agenda-item {
+  display: grid;
+  grid-template-columns: minmax(7.25rem, 8.5rem) minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--sf-agenda-grid, #9a9590);
+  border-bottom-width: 1px;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--sf-row-bg, #fff);
+  transition: background-color 180ms ease;
+}
+
+body.modernist-home .sf-agenda-item:last-child {
+  border-bottom-width: 0;
+}
+
+body.modernist-home .sf-agenda-item:hover {
+  background: color-mix(in srgb, var(--sf-tint, #f3f4f6) 55%, #fff);
+}
+
+body.modernist-home .sf-agenda-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0.9rem 0.75rem;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--sf-agenda-grid, #9a9590);
+  border-right-width: 1px;
+  border-radius: 0;
+  background: var(--sf-accent, #c2410c);
+  color: var(--sf-on-accent, #fff);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+body.modernist-home .sf-agenda-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--sf-agenda-grid, #9a9590);
+  border-right-width: 1px;
+}
+
+body.modernist-home .sf-agenda-item:not(:has(.sf-agenda-thumb)) .sf-agenda-text {
+  border-right-width: 0;
+}
+
+body.modernist-home .sf-agenda-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--sf-heading);
+}
+
+body.modernist-home .sf-agenda-desc {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+body.modernist-home .sf-agenda-thumb {
+  width: 4.75rem;
+  height: 4.75rem;
+  margin: 0.65rem 0.75rem;
+  align-self: center;
+  border-radius: 0.35rem;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--sf-agenda-grid, #9a9590);
+  background: var(--sf-surface-2, #fff);
+}
+
+/* No time cell: title spans from the first column */
+body.modernist-home .sf-agenda-item:not(:has(.sf-agenda-time)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 639px) {
+  body.modernist-home .sf-agenda-date {
+    border-radius: 0.5rem 0.5rem 0 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  body.modernist-home .sf-agenda-item.sf-card,
+  body.modernist-home .sf-agenda-item,
+  body.modernist-home .sf-agenda-item:not(:has(.sf-agenda-time)) {
+    grid-template-columns: minmax(5.5rem, 6.5rem) minmax(0, 1fr);
+    grid-template-areas:
+      "time text"
+      "thumb thumb";
+  }
+
+  body.modernist-home .sf-agenda-time {
+    grid-area: time;
+    padding: 0.75rem 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  body.modernist-home .sf-agenda-text {
+    grid-area: text;
+    border-right: none;
+    padding: 0.75rem 0.85rem;
+  }
+
+  body.modernist-home .sf-agenda-thumb {
+    grid-area: thumb;
+    width: 100%;
+    max-width: none;
+    height: 5.5rem;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    border-top: 1px solid var(--sf-border);
+    object-fit: contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.modernist-home .sf-agenda-item {
+    transition: none;
+  }
+}

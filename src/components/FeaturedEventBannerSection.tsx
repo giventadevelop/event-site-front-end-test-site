@@ -1,10 +1,12 @@
 'use client';
 
+import { eventPath } from '@adwiise/site-features/events';
 import React, { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useFilteredEvents } from '@/hooks/useFilteredEvents';
 import { getOverlayInfo } from '@/lib/heroOverlay';
+import { getFeaturedEventImageUrl } from '@/lib/homepage/featuredEvents';
 
 /**
  * Single featured-event banner shown directly under the hero when:
@@ -24,7 +26,10 @@ const FeaturedEventBannerSection: React.FC = () => {
       (a, b) => (a.event.featuredEventPriorityRanking ?? 0) - (b.event.featuredEventPriorityRanking ?? 0)
     );
     const { event, media } = sorted[0];
-    const imageUrl = media?.fileUrl;
+    const imageUrl =
+      getFeaturedEventImageUrl({ event, media, imageUrl: null }) ||
+      media?.preSignedUrl ||
+      media?.fileUrl;
     if (!imageUrl) return null;
     return { event, media, imageUrl };
   }, [filteredEvents, isLoading, error]);
@@ -38,7 +43,7 @@ const FeaturedEventBannerSection: React.FC = () => {
     <section className="featured-event-banner-section w-full">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div className="relative w-full h-auto rounded-2xl overflow-hidden bg-transparent">
-          <Link href={`/events/${event.id}`} className="block relative w-full h-auto">
+          <Link href={eventPath(event)} className="block relative w-full h-auto">
             <Image
               src={imageUrl}
               alt={event.title}

@@ -38,6 +38,8 @@ interface TenantSettingsContextType {
   showProfileDownloads: boolean;
   showProfileContact: boolean;
   showProfileProjects: boolean;
+  showProfileServices: boolean;
+  showProfileFamily: boolean;
   // Header menu visibility (null-safe defaults applied)
   showHeaderHome: boolean;
   showHeaderAbout: boolean;
@@ -49,6 +51,11 @@ interface TenantSettingsContextType {
   showHeaderNews: boolean;
   showHeaderDownloads: boolean;
   showHeaderLinks: boolean;
+  showHeaderServices: boolean;
+  showHeaderAchievements: boolean;
+  showHeaderAffiliations: boolean;
+  showHeaderProjects: boolean;
+  showHeaderFamily: boolean;
   /** When true and publisher ID is set, public pages may render AdSense regions */
   showGoogleAdsense: boolean;
   adsensePublisherId: string | null;
@@ -81,6 +88,8 @@ const TenantSettingsContext = React.createContext<TenantSettingsContextType>({
   showProfileDownloads: false,
   showProfileContact: false,
   showProfileProjects: false,
+  showProfileServices: false,
+  showProfileFamily: false,
   showHeaderHome: true,
   showHeaderAbout: true,
   showHeaderEvents: true,
@@ -91,6 +100,11 @@ const TenantSettingsContext = React.createContext<TenantSettingsContextType>({
   showHeaderNews: false,
   showHeaderDownloads: false,
   showHeaderLinks: false,
+  showHeaderServices: false,
+  showHeaderAchievements: false,
+  showHeaderAffiliations: false,
+  showHeaderProjects: false,
+  showHeaderFamily: false,
   showGoogleAdsense: false,
   adsensePublisherId: null,
   adsensePlacements: {},
@@ -243,7 +257,10 @@ export const TenantSettingsProvider: React.FC<TenantSettingsProviderProps> = ({ 
             const cacheKey = version != null ? getHomepageCacheKey('homepage_tenant_settings_cache', version) : CACHE_KEY_BASE;
             try {
               sessionStorage.setItem(cacheKey, JSON.stringify({
-                data: tenantSettings,
+                data: {
+                  ...tenantSettings,
+                  tenantOrganization: orgRecord ?? tenantSettings.tenantOrganization ?? null,
+                },
                 timestamp: Date.now()
               }));
               if (version != null) {
@@ -326,7 +343,9 @@ export const TenantSettingsProvider: React.FC<TenantSettingsProviderProps> = ({ 
   const showProfileDownloads = settings?.showProfileMediaDownloadsSection ?? false;
   const showProfileContact = settings?.showProfileContactSection ?? false;
   const showProfileProjects = settings?.showProfileProjectsSection ?? false;
-  // Header menu: legacy items default ON; news/downloads/links default OFF
+  const showProfileServices = settings?.showProfileServicesSection ?? false;
+  const showProfileFamily = settings?.showProfileFamilySection ?? false;
+  // Header menu: legacy items default ON; news/downloads/links/services/catalogs default OFF
   const showHeaderHome = settings?.showHeaderHome ?? true;
   const showHeaderAbout = settings?.showHeaderAbout ?? true;
   const showHeaderEvents = settings?.showHeaderEvents ?? true;
@@ -337,6 +356,11 @@ export const TenantSettingsProvider: React.FC<TenantSettingsProviderProps> = ({ 
   const showHeaderNews = settings?.showHeaderNews ?? false;
   const showHeaderDownloads = settings?.showHeaderDownloads ?? false;
   const showHeaderLinks = settings?.showHeaderLinks ?? false;
+  const showHeaderServices = settings?.showHeaderServices ?? false;
+  const showHeaderAchievements = settings?.showHeaderAchievements ?? false;
+  const showHeaderAffiliations = settings?.showHeaderAffiliations ?? false;
+  const showHeaderProjects = settings?.showHeaderProjects ?? false;
+  const showHeaderFamily = settings?.showHeaderFamily ?? false;
   const showGoogleAdsense =
     settings?.enableGoogleAdsense === true && Boolean(settings?.googleAdsensePublisherId?.trim());
   const adsensePublisherId = settings?.googleAdsensePublisherId?.trim() || null;
@@ -361,6 +385,8 @@ export const TenantSettingsProvider: React.FC<TenantSettingsProviderProps> = ({ 
     showProfileDownloads,
     showProfileContact,
     showProfileProjects,
+    showProfileServices,
+    showProfileFamily,
     showHeaderHome,
     showHeaderAbout,
     showHeaderEvents,
@@ -371,6 +397,11 @@ export const TenantSettingsProvider: React.FC<TenantSettingsProviderProps> = ({ 
     showHeaderNews,
     showHeaderDownloads,
     showHeaderLinks,
+    showHeaderServices,
+    showHeaderAchievements,
+    showHeaderAffiliations,
+    showHeaderProjects,
+    showHeaderFamily,
     showGoogleAdsense,
     adsensePublisherId,
     adsensePlacements,

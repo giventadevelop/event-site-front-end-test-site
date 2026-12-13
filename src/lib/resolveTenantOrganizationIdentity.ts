@@ -50,6 +50,31 @@ function pickIdentityValue(
   return null;
 }
 
+/** Street/city/region lines for public footer and contact blocks. */
+export function formatTenantFooterAddress(
+  identity: TenantOrganizationIdentity,
+  organizationName?: string | null
+): string[] {
+  const street = [identity.addressLine1, identity.addressLine2]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part));
+  const cityRegion = [identity.city, identity.stateProvince, identity.zipCode]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .join(', ');
+  const country = identity.country?.trim() || '';
+  const hasLocation = street.length > 0 || Boolean(cityRegion) || Boolean(country);
+  if (!hasLocation) return [];
+
+  const lines: string[] = [];
+  const name = organizationName?.trim();
+  if (name) lines.push(name);
+  lines.push(...street);
+  if (cityRegion) lines.push(cityRegion);
+  if (country) lines.push(country);
+  return lines;
+}
+
 /** Org-first; settings columns are legacy read fallback until v2.1 DROP. */
 export function resolveTenantOrganizationIdentity(
   org: TenantOrganizationDTO | null | undefined,

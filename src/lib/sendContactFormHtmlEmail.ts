@@ -17,7 +17,6 @@ import {
   type ContactFormEmailTemplateInput,
 } from '@/lib/contactFormEmailTemplate';
 import type { PromotionEmailTemplateDTO, TenantEmailAddressDTO } from '@/types';
-import { CONTACT_FORM_EMAIL_TYPE } from '@/lib/contactForm';
 
 const SHELL_TEMPLATE_NAME = '__CONTACT_FORM_HTML_SHELL__';
 
@@ -34,6 +33,8 @@ export interface SendContactFormHtmlEmailInput {
   bodyImageUrls?: string[];
   footerImageUrl?: string;
   emailType?: TenantEmailAddressDTO['emailType'];
+  /** Inbox that receives the inquiry. Visitor still gets a confirmation copy. */
+  adminEmail?: string;
 }
 
 export interface SendContactFormHtmlEmailResult {
@@ -54,15 +55,11 @@ function stripRelations(payload: Record<string, unknown>) {
   return payload;
 }
 
-async function fetchContactEmailAddress(
-  emailType: TenantEmailAddressDTO['emailType']
-): Promise<TenantEmailAddressDTO | null> {
+async function fetchSelectedFromAddress(): Promise<TenantEmailAddressDTO | null> {
   const params = new URLSearchParams();
   params.append('tenantId.equals', getTenantId());
-  params.append('emailType.equals', emailType);
   params.append('isActive.equals', 'true');
-  params.append('size', '20');
-  params.append('sort', 'isDefault,desc');
+  params.append('size', '200');
 
   const res = await fetchWithJwtRetry(
     `${getApiBase()}/api/tenant-email-addresses?${params.toString()}`,
@@ -82,8 +79,7 @@ async function fetchContactEmailAddress(
       ? data.content
       : [];
 
-  if (list.length === 0) return null;
-  return list.find((e) => e.isDefault) || list[0];
+  return list.find((e) => e.isDefault && e.emailAddress?.trim()) || null;
 }
 
 async function fetchTemplateById(id: number): Promise<PromotionEmailTemplateDTO | null> {
@@ -322,18 +318,19 @@ function buildThankYouHtml(input: ContactFormEmailTemplateInput): string {
 export async function sendContactFormHtmlEmail(
   input: SendContactFormHtmlEmailInput
 ): Promise<SendContactFormHtmlEmailResult> {
-  const emailType = input.emailType || CONTACT_FORM_EMAIL_TYPE;
-  const contactAddr = await fetchContactEmailAddress(emailType);
+  const contactAddr = await fetchSelectedFromAddress();
 
   if (!contactAddr?.emailAddress?.trim()) {
     throw new Error(
-      `No active ${emailType} tenant email address configured. Add one under Admin → Tenant Email Addresses.`
+      'No From address is selected. Choose one in Admin → Tenant Email Addresses.'
     );
   }
 
   const fromEmail = contactAddr.emailAddress.trim();
   const adminRecipient =
-    contactAddr.copyToEmailAddress?.trim() || contactAddr.emailAddress.trim();
+    input.adminEmail?.trim() ||
+    contactAddr.copyToEmailAddress?.trim() ||
+    contactAddr.emailAddress.trim();
   const senderRecipient = input.senderEmail.trim();
 
   const templateInput: ContactFormEmailTemplateInput = {

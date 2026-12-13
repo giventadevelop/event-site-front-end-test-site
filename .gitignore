@@ -94,6 +94,16 @@ TestSprite/sanity-tests/screenshots/
 # Generated prod SQL dumps — may contain encrypted payment/Twilio credentials
 code_html_template/SQLS/corrected_event_media_inserts.ordered_PROD.sql
 
-# Rotating SQL export/import guardrail backups (local only)
-code_html_template/SQLS/guardrails/backups/
+# Local MCP / IDE credential files (never commit)
+.cursor/mcp.json
+.mcp.json
+**/.claude/settings.local.json
 
+# Keys and credential stores
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+.aws/

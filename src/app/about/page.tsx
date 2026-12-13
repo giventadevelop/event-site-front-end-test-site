@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { notFound } from 'next/navigation';
 import {
   fetchPublishedPublicProfileForPagesServer,
 } from '@/lib/profileSiteServer';
+import PublicAboutPage from '@/components/public/PublicAboutPage';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProfileAboutPage() {
   const profile = await fetchPublishedPublicProfileForPagesServer();
-  if (!profile) notFound();
+  if (!profile) return <PublicAboutPage />;
 
   return (
     <main className="min-h-screen bg-background pt-28 pb-16">

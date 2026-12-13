@@ -7,6 +7,7 @@ import { Search, ChevronDown, X, LogOut, User } from 'lucide-react';
 import { useAuth, useClerk, useUser } from '@clerk/nextjs';
 import { useTenantSettings } from '@/components/TenantSettingsProvider';
 import { getAuthPrimaryHost, isPrimaryHostname, isSatelliteHostname } from '@/lib/clerkSatellite';
+import { scrollToHomepageHash, scheduleHomepageHashScroll } from '@/lib/homepageHashScroll';
 import Image from 'next/image';
 
 const navItemCatalog = [
@@ -19,7 +20,7 @@ const navItemCatalog = [
   {
     key: 'about' as const,
     name: 'About',
-    href: '/#about-us',
+    href: '/about',
     active: false,
     dropdown: [] as { name: string; href: string }[],
   },
@@ -39,9 +40,7 @@ const navItemCatalog = [
       { name: 'Focus Groups', href: '/focus-groups' },
       { name: 'Profile', href: '/profile', requiresAuth: true },
       { name: 'Members', href: '/member-portal', requiresAuth: true },
-      { name: 'Membership', href: '/membership' },
-      { name: 'MOSC', href: '/mosc' },
-      { name: 'MOSC_Redesign', href: '/mosc-redesign' },
+      { name: 'Membership', href: '/sign-up' },
     ],
   },
   {
@@ -69,6 +68,36 @@ const navItemCatalog = [
     active: false,
   },
   {
+    key: 'services' as const,
+    name: 'Services',
+    href: '/services',
+    active: false,
+  },
+  {
+    key: 'achievements' as const,
+    name: 'Achievements',
+    href: '/achievements',
+    active: false,
+  },
+  {
+    key: 'affiliations' as const,
+    name: 'Affiliations',
+    href: '/affiliations',
+    active: false,
+  },
+  {
+    key: 'projects' as const,
+    name: 'Projects',
+    href: '/projects',
+    active: false,
+  },
+  {
+    key: 'family' as const,
+    name: 'Family',
+    href: '/family',
+    active: false,
+  },
+  {
     key: 'links' as const,
     name: 'Links',
     href: '/links',
@@ -77,46 +106,14 @@ const navItemCatalog = [
   {
     key: 'contact' as const,
     name: 'Contact',
-    href: '/#contact',
+    href: '/contact',
     active: false,
   },
-];
-
-// Admin submenu items
-const adminSubmenuItems = [
-  { name: 'Admin Home', href: '/admin' },
-  { name: 'Manage Users', href: '/admin/manage-usage' },
-  { name: 'Manage Events', href: '/admin/manage-events' },
-  { name: 'Profile Site', href: '/admin/profile-site' },
-  { name: 'Event Analytics', href: '/admin/events/dashboard' },
-  { name: 'Registrations', href: '/admin/events/registrations' },
-  { name: 'QR Scanner', href: '/admin/qr-scanner' },
-  { name: 'Check-In Analytics', href: '/admin/check-in-analytics' },
-  { name: 'Sales Analytics', href: '/admin/sales-analytics' },
-  { name: 'Manual Payments', href: '/admin/manual-payments' },
-  { name: 'Poll Management', href: '/admin/polls' },
-  { name: 'Focus Groups', href: '/admin/focus-groups' },
-  {
-    name: 'Membership',
-    href: '#',
-    dropdown: [
-      { name: 'Plans', href: '/admin/membership/plans' },
-      { name: 'Subscriptions', href: '/admin/membership/subscriptions' }
-    ]
-  },
-  { name: 'Bulk Email', href: '/admin/bulk-email' },
-  { name: 'Test Stripe', href: '/admin/test-stripe' },
-  { name: 'Media Management', href: '/admin/media' },
-  { name: 'Official Documents', href: '/admin/official-documents' },
-  { name: 'Document Categories', href: '/admin/official-document-categories' },
-  { name: 'Executive Committee', href: '/admin/executive-committee' },
-  { name: 'Event Sponsors', href: '/admin/event-sponsors' }
 ];
 
 type HeaderProps = {
   hideMenuItems?: boolean;
   variant?: 'charity' | 'default';
-  isTenantAdmin?: boolean;
 };
 
 const getNavAriaLabel = (itemName: string) => {
@@ -162,60 +159,10 @@ const handleSmoothScroll = (e: React.MouseEvent<HTMLAnchorElement>, href: string
   // Update the URL hash
   window.history.pushState(null, '', hashPart);
 
-  // Wait for element to exist before scrolling (especially important for dynamically loaded sections)
-  const headerHeight = 128;
-  const maxWaitTime = 10000; // 10 seconds max wait
-  const pollInterval = 100; // Check every 100ms
-  const startTime = Date.now();
-
-  const waitForElementAndScroll = () => {
-    const targetElement = document.getElementById(targetId);
-
-    if (targetElement) {
-      // CRITICAL: For team-section, ensure it's fully rendered and visible
-      // Check if element has content (not just the container)
-      if (targetId === 'team-section') {
-        const hasContent = targetElement.querySelector('.max-w-7xl') || targetElement.children.length > 0;
-        if (!hasContent) {
-          // Element exists but content not loaded yet, keep waiting
-          const elapsed = Date.now() - startTime;
-          if (elapsed < maxWaitTime) {
-            setTimeout(waitForElementAndScroll, pollInterval);
-            return false;
-          }
-        }
-      }
-
-      // Element exists and is ready, scroll to it with proper offset
-      // Use larger offset for team-section to ensure it's fully visible above the fold
-      const scrollOffset = targetId === 'team-section' ? headerHeight + 40 : headerHeight + 20;
-      const targetPosition = targetElement.offsetTop - scrollOffset;
-
-      // Ensure we scroll to the correct element by verifying the ID matches
-      if (targetElement.id === targetId) {
-        window.scrollTo({ top: Math.max(0, targetPosition), behavior: 'smooth' });
-        hideNavigationLoading();
-        console.log('[Header] Successfully scrolled to:', targetId, 'at position:', targetPosition);
-        return true;
-      }
-    }
-
-    // Element doesn't exist yet
-    const elapsed = Date.now() - startTime;
-    if (elapsed < maxWaitTime) {
-      // Keep waiting
-      setTimeout(waitForElementAndScroll, pollInterval);
-      return false;
-    } else {
-      // Timeout reached
-      console.warn('[Header] Timeout waiting for element:', targetId);
-      hideNavigationLoading();
-      return false;
-    }
-  };
-
-  // Start waiting for element
-  waitForElementAndScroll();
+  scheduleHomepageHashScroll(targetId, {
+    behavior: 'smooth',
+    settleDelaysMs: [150, 400, 900],
+  });
 
   // Also trigger a hashchange event to let the page component handle the scrolling
   window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -321,16 +268,6 @@ function useLocationHash(): string {
   return hash;
 }
 
-function pathnameMatchesMosc(pathname: string | null): boolean {
-  if (!pathname) return false;
-  return pathname === '/mosc' || pathname.startsWith('/mosc/');
-}
-
-function pathnameMatchesMoscRedesign(pathname: string | null): boolean {
-  if (!pathname) return false;
-  return pathname === '/mosc-redesign' || pathname.startsWith('/mosc-redesign/');
-}
-
 /** SSR + first paint: hide auth/membership items (matches server Clerk/settings state) */
 function shouldShowNavSubItem(
   subItem: NavSubItem,
@@ -434,7 +371,7 @@ function HeaderNavDropdown({
         item.dropdown.some(
           (subItem) =>
             subItem.href === pathname ||
-            (subItem.href === '/#about-us' && pathname === '/' && locationHash === '#about-us') ||
+            (subItem.href === '/about' && pathname === '/about') ||
             (subItem.href === '/team' && pathname === '/team') ||
             (subItem.href === '/sponsors' && pathname === '/sponsors')
         )));
@@ -446,9 +383,7 @@ function HeaderNavDropdown({
       (subItem) =>
         subItem.href === pathname ||
         (subItem.href === '/profile' && pathname === '/profile') ||
-        (subItem.href === '/membership' && pathname?.startsWith('/membership')) ||
-        (subItem.href === '/mosc' && pathnameMatchesMosc(pathname)) ||
-        (subItem.href === '/mosc-redesign' && pathnameMatchesMoscRedesign(pathname))
+        (subItem.href === '/membership' && pathname?.startsWith('/membership'))
     );
 
   const isActive =
@@ -503,16 +438,13 @@ function HeaderNavDropdown({
               mounted &&
               (subItem.href === pathname ||
                 (subItem.href === '/membership' && pathname?.startsWith('/membership')) ||
-                (subItem.href === '/mosc' && pathnameMatchesMosc(pathname)) ||
-                (subItem.href === '/mosc-redesign' && pathnameMatchesMoscRedesign(pathname)) ||
-                (subItem.href === '/#about-us' && pathname === '/' && locationHash === '#about-us') ||
+                (subItem.href === '/about' && pathname === '/about') ||
                 (subItem.href === '/team' && pathname === '/team'));
 
             return (
               <Link
                 key={subItem.name}
                 href={subItem.href}
-                prefetch={subItem.href === '/mosc' || subItem.href === '/mosc-redesign' ? false : undefined}
                 onClick={(e) => {
                   if (subItem.href.startsWith('/#')) {
                     handleSmoothScroll(e, subItem.href);
@@ -677,7 +609,7 @@ function UserAvatarDropdown({
   );
 }
 
-export default function Header({ hideMenuItems = false, variant = 'charity', isTenantAdmin }: HeaderProps) {
+export default function Header({ hideMenuItems = false, variant = 'charity' }: HeaderProps) {
   const pathname = usePathname();
   const { userId, isLoaded } = useAuth();
   const { user } = useUser();
@@ -688,6 +620,11 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
     showProfileHero,
     showProfileWritings,
     showProfileContact,
+    showProfileServices,
+    showProfileAchievements,
+    showProfileAffiliations,
+    showProfileProjects,
+    showProfileFamily,
     showHeaderHome,
     showHeaderAbout,
     showHeaderEvents,
@@ -698,6 +635,11 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
     showHeaderNews,
     showHeaderDownloads,
     showHeaderLinks,
+    showHeaderServices,
+    showHeaderAchievements,
+    showHeaderAffiliations,
+    showHeaderProjects,
+    showHeaderFamily,
     loading: settingsLoading,
   } = useTenantSettings();
   const mounted = useMounted();
@@ -705,15 +647,21 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
   const isProfileNav =
     mounted &&
     !settingsLoading &&
-    (showProfileHero || showProfileWritings || showProfileContact);
-  const [isAdmin, setIsAdmin] = useState(!!isTenantAdmin);
+    (showProfileHero ||
+      showProfileWritings ||
+      showProfileContact ||
+      showProfileServices ||
+      showProfileAchievements ||
+      showProfileAffiliations ||
+      showProfileProjects ||
+      showProfileFamily);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [openMobileDropdowns, setOpenMobileDropdowns] = useState<Record<string, boolean>>({});
   const [headerScrolled, setHeaderScrolled] = useState(false);
   // CRITICAL: Check for sign-out flag and call signOut() on satellite domain.
   // Just clearing localStorage is NOT enough — Clerk stores session in HTTP-only cookies
-  // that can only be cleared via signOut(). Without this, the avatar/admin menu persist.
+  // that can only be cleared via signOut(). Without this, the avatar persists.
   const [pendingSignOut, setPendingSignOut] = useState(false);
 
   // Phase 1: Detect flag on mount (runs immediately, before Clerk loads)
@@ -761,8 +709,13 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
     performSignOut();
   }, [pendingSignOut, isLoaded, signOut]);
 
-  const isHomePage =
-    pathname === '/' || pathname === '/charity-theme';
+  /* Transparent frost header only on the true homepage — other public pages use a solid bar */
+  const isHomePage = pathname === '/';
+
+  /** Homepage uses the hero logo panel — hide the header mark only on `/`. */
+  const hideHeaderLogo = isHomePage;
+  const headerLogoSrc = '/images/KCNJ/logo_latest-transparent.png';
+  const headerLogoAlt = 'Event Site Test';
 
   // Frosted header when content scrolls under the sticky bar (homepage + all pages)
   useEffect(() => {
@@ -786,126 +739,6 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
       hostname: typeof window !== 'undefined' ? window.location.hostname : 'server'
     });
   }, [isLoaded, userId, user]);
-
-  // Prefer server-verified tenant admin flag when provided; re-check admin status when user logs in
-  // CRITICAL: When user logs in client-side, isTenantAdmin prop may be stale (from initial SSR)
-  // We need to re-check admin status from the database when userId changes
-  // On satellite domains, the server-side check is skipped during __clerk_synced, so
-  // the client-side check here is the primary mechanism for showing the admin menu.
-  useEffect(() => {
-    // If auth is not loaded yet, use server-verified flag (from SSR)
-    if (!isLoaded) {
-      setIsAdmin(!!isTenantAdmin);
-      return;
-    }
-
-    // Clear admin only when there is no Clerk userId.
-    // Do NOT require `user` from useUser() — it can load a tick after useAuth() and
-    // briefly clearing admin causes the Admin menu to flicker off.
-    if (!userId) {
-      setIsAdmin(false);
-      return;
-    }
-
-    let cancelled = false;
-
-    const applyAdminFallback = () => {
-      if (typeof isTenantAdmin === 'boolean') {
-        setIsAdmin(isTenantAdmin);
-        return;
-      }
-      const publicRole = user?.publicMetadata?.role as string | undefined;
-      const orgRole = user?.organizationMemberships?.[0]?.role;
-      const isAdminUser =
-        publicRole === 'admin' ||
-        publicRole === 'administrator' ||
-        orgRole === 'admin' ||
-        orgRole === 'org:admin';
-      setIsAdmin(!!isAdminUser);
-    };
-
-    // Fetch profile and check admin role, with optional retry for satellite domain timing
-    const checkAdminStatus = async (attempt = 1): Promise<void> => {
-      try {
-        console.log(`[Header] Checking admin status (attempt ${attempt}), userId=${userId}`);
-        const resp = await fetch('/api/auth/admin-status', {
-          cache: 'no-store',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
-
-        if (resp.ok) {
-          const data = await resp.json();
-          const adminResult = data?.isAdmin === true;
-          const lookupFailed = data?.lookupFailed === true;
-          console.log(
-            `[Header] Admin status API: isAdmin=${adminResult}, lookupFailed=${lookupFailed}, userId=${data?.userId ?? userId}, tenantId=${data?.tenantId ?? 'n/a'}, attempt=${attempt}`
-          );
-          if (cancelled) return;
-
-          // lookup_failed must not clear a true SSR admin flag (false-negative flicker)
-          if (lookupFailed) {
-            if (attempt < 2) {
-              console.log('[Header] Admin lookup failed — retrying in 2s...');
-              await new Promise((r) => setTimeout(r, 2000));
-              if (!cancelled) return checkAdminStatus(attempt + 1);
-            }
-            applyAdminFallback();
-            return;
-          }
-
-          setIsAdmin(adminResult);
-        } else {
-          console.warn(`[Header] Admin status check failed (attempt ${attempt}):`, resp.status);
-
-          // On satellite domains, the first API call after sync may fail if session
-          // is not yet established. Retry once after a short delay.
-          if (attempt < 2) {
-            console.log('[Header] Retrying admin status check in 2s...');
-            await new Promise(r => setTimeout(r, 2000));
-            if (!cancelled) return checkAdminStatus(attempt + 1);
-          }
-
-          if (!cancelled) {
-            applyAdminFallback();
-          }
-        }
-      } catch (error) {
-        console.error(`[Header] Error checking admin status (attempt ${attempt}):`, error);
-
-        // Retry once on error (covers network hiccups after satellite sync)
-        if (attempt < 2) {
-          console.log('[Header] Retrying admin status check in 2s...');
-          await new Promise(r => setTimeout(r, 2000));
-          if (!cancelled) return checkAdminStatus(attempt + 1);
-        }
-
-        if (!cancelled) {
-          applyAdminFallback();
-        }
-      }
-    };
-
-    checkAdminStatus();
-
-    // Post-satellite-sync re-check: After Clerk satellite sync completes, the session
-    // may not be fully ready when checkAdminStatus first runs. Detect if we just came
-    // through a sync (ClerkSyncUrlCleanup sets this flag) and re-check after Clerk stabilizes.
-    const wasSynced = typeof window !== 'undefined' && sessionStorage.getItem('clerk_satellite_synced');
-    if (wasSynced) {
-      sessionStorage.removeItem('clerk_satellite_synced');
-      const syncTimer = setTimeout(() => {
-        if (!cancelled) {
-          console.log('[Header] Post-satellite-sync re-check of admin status');
-          checkAdminStatus();
-        }
-      }, 1500);
-      return () => { cancelled = true; clearTimeout(syncTimer); };
-    }
-
-    return () => { cancelled = true; };
-    // Intentionally omit `user` — waiting on useUser() previously cleared admin and re-ran this effect.
-  }, [isLoaded, userId, isTenantAdmin]);
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -965,86 +798,53 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const headerHeight = 128;
+
+    let cancelScheduled: (() => void) | undefined;
 
     const scrollToHashWithOffset = (behavior: ScrollBehavior = 'smooth') => {
       const hash = window.location.hash;
-      if (!hash || (window.location.pathname !== '/' && window.location.pathname !== '/charity-theme')) return;
+      if (!hash || (window.location.pathname !== '/' && window.location.pathname !== '/charity-theme')) {
+        return;
+      }
       const targetId = hash.replace('#', '');
 
-      // Show loading indicator for team section
       if (targetId === 'team-section') {
         showNavigationLoading();
       }
 
-      // Wait for element to exist before scrolling (especially important for dynamically loaded sections)
-      const maxWaitTime = targetId === 'team-section' ? 15000 : 10000; // 15 seconds for team-section, 10 for others
-      const pollInterval = 100; // Check every 100ms
-      const startTime = Date.now();
+      cancelScheduled?.();
+      cancelScheduled = scheduleHomepageHashScroll(targetId, {
+        behavior,
+        settleDelaysMs: behavior === 'auto' ? [150, 400, 900, 1800] : [150, 400],
+        maxWaitMs: targetId === 'team-section' ? 15000 : 12000,
+      });
 
-      const waitForElementAndScroll = () => {
-        const targetElement = document.getElementById(targetId);
-
-        if (targetElement) {
-          // CRITICAL: For team-section, ensure it's fully rendered and visible
-          // Check if element has content (not just the container)
-          if (targetId === 'team-section') {
-            // Check if element has actual content (team members loaded)
-            const hasContent = targetElement.querySelector('.max-w-7xl') &&
-              (targetElement.querySelector('.grid') || targetElement.querySelector('.flex') ||
-                targetElement.querySelector('[class*="team"]'));
-            if (!hasContent) {
-              // Element exists but content not loaded yet, keep waiting
-              const elapsed = Date.now() - startTime;
-              if (elapsed < maxWaitTime) {
-                setTimeout(waitForElementAndScroll, pollInterval);
-                return;
-              }
-            }
-          }
-
-          // Element exists and is ready, scroll to it with proper offset
-          // Use larger offset for team-section to ensure it's fully visible above the fold
-          const scrollOffset = targetId === 'team-section' ? headerHeight + 40 : headerHeight + 20;
-          const targetPosition = targetElement.offsetTop - scrollOffset;
-
-          // Ensure we scroll to the correct element by verifying the ID matches
-          if (targetElement.id === targetId) {
-            // Small delay to ensure layout is stable before scrolling
-            setTimeout(() => {
-              window.scrollTo({ top: Math.max(0, targetPosition), behavior });
-              hideNavigationLoading();
-              console.log('[Header useEffect] Successfully scrolled to:', targetId, 'at position:', targetPosition);
-            }, 100);
+      if (targetId === 'team-section') {
+        const start = Date.now();
+        const poll = () => {
+          if (document.getElementById(targetId) || Date.now() - start > 15000) {
+            hideNavigationLoading();
             return;
           }
-        }
-
-        // Element doesn't exist yet
-        const elapsed = Date.now() - startTime;
-        if (elapsed < maxWaitTime) {
-          // Keep waiting
-          setTimeout(waitForElementAndScroll, pollInterval);
-        } else {
-          // Timeout reached
-          console.warn('[Header useEffect] Timeout waiting for element:', targetId);
-          hideNavigationLoading();
-        }
-      };
-
-      // Start waiting for element
-      waitForElementAndScroll();
+          setTimeout(poll, 200);
+        };
+        poll();
+      }
     };
-
-    if ((window.location.pathname === '/' || window.location.pathname === '/charity-theme') && window.location.hash) {
-      requestAnimationFrame(() => scrollToHashWithOffset('auto'));
-      const timeout = setTimeout(() => scrollToHashWithOffset('auto'), 300);
-      return () => clearTimeout(timeout);
-    }
 
     const onHashChange = () => scrollToHashWithOffset('smooth');
     window.addEventListener('hashchange', onHashChange);
+
+    if (
+      (window.location.pathname === '/' || window.location.pathname === '/charity-theme') &&
+      window.location.hash
+    ) {
+      // Cold load / new tab: instant scroll + settle retries (contact is client-rendered).
+      scrollToHashWithOffset('auto');
+    }
+
     return () => {
+      cancelScheduled?.();
       window.removeEventListener('hashchange', onHashChange);
       hideNavigationLoading();
     };
@@ -1054,7 +854,7 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
   // Profile sites use dedicated /about; event/church sites keep hash + Team/Sponsors.
   const aboutDropdown = isProfileNav
     ? [{ name: 'About', href: '/about' }]
-    : [{ name: 'About Us', href: '/#about-us' }];
+    : [{ name: 'About Us', href: '/about' }];
   if (!isProfileNav && mounted && !settingsLoading && settings && showTeamSection) {
     aboutDropdown.push({ name: 'Team', href: '/team' });
   }
@@ -1071,6 +871,11 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
     gallery: showHeaderGallery,
     news: showHeaderNews,
     downloads: showHeaderDownloads,
+    services: showHeaderServices,
+    achievements: showHeaderAchievements,
+    affiliations: showHeaderAffiliations,
+    projects: showHeaderProjects,
+    family: showHeaderFamily,
     links: showHeaderLinks,
     contact: showHeaderContact,
   };
@@ -1109,6 +914,7 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
       (item.href === '/contact' && pathname === '/contact') ||
       (item.href === '/news' && (pathname === '/news' || pathname?.startsWith('/writings'))) ||
       (item.href === '/downloads' && pathname?.startsWith('/downloads')) ||
+      (item.href === '/services' && pathname?.startsWith('/services')) ||
       (item.href === '/links' && pathname === '/links'),
   }));
 
@@ -1118,28 +924,26 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
         className={`fixed top-0 left-0 right-0 z-50 header-glass${headerScrolled ? ' header-glass--scrolled' : ''}${isHomePage ? ' header-glass--home' : ''}`}
       >
         <div className="w-full max-w-[90rem] mx-auto px-4 sm:px-6 lg:pl-5 lg:pr-8 xl:px-10">
-          <div className="header-inner-grid h-[8rem] w-full min-w-0 items-center gap-2 sm:gap-3 lg:gap-3 xl:gap-4">
-            {/* Brand — logo + MALAYALEES.US on all breakpoints (incl. mobile) */}
-            <div className="header-brand-col flex min-w-0 items-center h-full max-w-[calc(100%-5.75rem)] sm:max-w-[calc(100%-6.25rem)] lg:max-w-none">
-              <Link href="/" className="group flex min-w-0 items-center gap-2 sm:gap-2.5 lg:gap-2 xl:gap-3 h-full">
-                <div className="header-logo-image-wrap flex h-full w-[5.75rem] min-w-[5.75rem] sm:w-[6.75rem] sm:min-w-[6.75rem] lg:w-[6.5rem] lg:min-w-[6.5rem] xl:w-[7.5rem] xl:min-w-[7.5rem] 2xl:w-[9rem] 2xl:min-w-[9rem] flex-shrink-0 items-center justify-center overflow-hidden rounded-xl transition-all duration-300 group-hover:scale-105">
-                  <Image
-                    src="/images/logos/Malayalees_US/Malayalees_US_Header_Branding.png"
-                    alt="Unite India"
-                    width={168}
-                    height={128}
-                    priority
-                    loading="eager"
-                    className="h-full w-full object-contain object-center"
-                    style={{ width: 'auto', height: '100%' }}
-                  />
-                </div>
-                <div className="min-w-0 shrink text-left">
-                  <div className="header-logo-brand truncate whitespace-nowrap text-base leading-tight sm:text-lg md:text-xl lg:text-base xl:text-lg 2xl:text-[1.5rem]">
-                    MALAYALEES.US
+          <div className="header-inner-grid h-[6.5rem] sm:h-[7rem] lg:h-[7.5rem] w-full min-w-0 items-center gap-2 sm:gap-3 lg:gap-3 xl:gap-4">
+            {/* Brand — sized to stay inside the header bar (no overflow into page body) */}
+            <div
+              className={`header-brand-col flex min-w-0 items-center h-full max-w-[calc(100%-6.5rem)] sm:max-w-[calc(100%-7rem)] lg:max-w-none${hideHeaderLogo ? ' header-brand-col--home-hidden' : ''}`}
+            >
+              {!hideHeaderLogo && (
+                <Link href="/" className="group flex min-w-0 items-center h-full py-2" aria-label={`${headerLogoAlt} home`}>
+                  <div className="header-logo-image-wrap flex h-[4.75rem] max-h-[4.75rem] w-[5.25rem] min-w-[5.25rem] sm:h-[5.25rem] sm:max-h-[5.25rem] sm:w-[5.75rem] sm:min-w-[5.75rem] lg:h-[5.5rem] lg:max-h-[5.5rem] lg:w-[6.25rem] lg:min-w-[6.25rem] xl:h-[5.75rem] xl:max-h-[5.75rem] xl:w-[6.75rem] xl:min-w-[6.75rem] flex-shrink-0 items-center justify-center overflow-hidden rounded-xl transition-transform duration-300 group-hover:scale-[1.02]">
+                    <Image
+                      src={headerLogoSrc}
+                      alt={headerLogoAlt}
+                      width={160}
+                      height={160}
+                      priority
+                      loading="eager"
+                      className="max-h-full max-w-full h-auto w-auto object-contain object-center"
+                    />
                   </div>
-                </div>
-              </Link>
+                </Link>
+              )}
             </div>
 
             {/* Main nav (desktop) — middle grid column; scrolls horizontally without overlapping auth */}
@@ -1201,80 +1005,6 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
                   </>
                 ) : (
                   <>
-                    {isAdmin && (
-                      <div className="relative group shrink-0">
-                        <Link
-                          href="/admin"
-                          className={`header-nav-link header-auth-link font-semibold flex shrink-0 items-center gap-1.5 whitespace-nowrap ${pathname?.startsWith("/admin") ? 'active' : ''}`}
-                        >
-                          <span>Admin</span>
-                          <ChevronDown
-                            size={16}
-                            className="header-chevron text-[var(--header-text-muted)]"
-                            aria-hidden="true"
-                          />
-                        </Link>
-
-                        <div className="header-dropdown absolute top-full right-0 mt-2 w-64 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 z-50 max-h-[70vh] overflow-y-auto">
-                          <div className="py-2">
-                            {adminSubmenuItems.map(subItem => {
-                              const hasDropdown = subItem.dropdown && Array.isArray(subItem.dropdown);
-                              const isMembershipActive = hasDropdown && subItem.dropdown.some(
-                                (subSubItem: any) => pathname?.startsWith(subSubItem.href)
-                              );
-
-                              if (hasDropdown) {
-                                return (
-                                  <div key={subItem.name} className="relative group/membership">
-                                    <div
-                                      className={`header-dropdown-item font-semibold flex items-center justify-between cursor-pointer ${isMembershipActive ? 'active' : ''}`}
-                                    >
-                                      <span>{subItem.name}</span>
-                                      <ChevronDown
-                                        size={14}
-                                        className="header-chevron text-[var(--header-text-muted)]"
-                                        aria-hidden="true"
-                                      />
-                                    </div>
-                                    <div className="header-dropdown absolute top-0 left-full ml-2 w-48 group-hover/membership:visible group-hover/membership:opacity-100 group-hover/membership:translate-y-0 group-hover/membership:scale-100 z-50">
-                                      <div className="py-2">
-                                        {subItem.dropdown.map((subSubItem: any) => {
-                                          const isSubSubItemActive = pathname?.startsWith(subSubItem.href);
-                                          return (
-                                            <Link
-                                              key={subSubItem.name}
-                                              href={subSubItem.href}
-                                              className={`header-dropdown-item font-semibold block ${isSubSubItemActive ? 'active' : ''}`}
-                                              role="menuitem"
-                                              aria-label={`Navigate to ${subSubItem.name}`}
-                                            >
-                                              {subSubItem.name}
-                                            </Link>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              }
-
-                              return (
-                                <Link
-                                  key={subItem.name}
-                                  href={subItem.href}
-                                  className={`header-dropdown-item font-semibold block ${pathname?.startsWith(subItem.href) ? 'active' : ''}`}
-                                  role="menuitem"
-                                  aria-label={`Navigate to ${subItem.name}`}
-                                >
-                                  {subItem.name}
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
                     <div className="shrink-0">
                       <UserAvatarDropdown
                         user={user}
@@ -1340,26 +1070,26 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
         <div className="flex h-full min-h-0 w-full max-w-full flex-col overflow-hidden">
           {/* Mobile Menu Header — compact row; close always visible */}
           <div className="flex shrink-0 items-center gap-3 border-b border-[var(--header-border)] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <Link
-              href="/"
-              className="group flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
-              onClick={closeMobileMenu}
-            >
-              <div className="header-logo-image-wrap flex h-12 w-12 min-w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg sm:h-14 sm:w-14 sm:min-w-14">
-                <Image
-                  src="/images/logos/Malayalees_US/Malayalees_US_Header_Branding.png"
-                  alt="Unite India"
-                  width={56}
-                  height={56}
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <div className="min-w-0 text-left">
-                <div className="header-logo-brand truncate text-base leading-tight sm:text-lg">
-                  MALAYALEES.US
+            {!hideHeaderLogo ? (
+              <Link
+                href="/"
+                className="group flex min-w-0 flex-1 items-center overflow-hidden"
+                onClick={closeMobileMenu}
+                aria-label={`${headerLogoAlt} home`}
+              >
+                <div className="header-logo-image-wrap flex h-14 w-14 min-w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg sm:h-16 sm:w-16 sm:min-w-16">
+                  <Image
+                    src={headerLogoSrc}
+                    alt={headerLogoAlt}
+                    width={64}
+                    height={64}
+                    className="max-h-full max-w-full h-auto w-auto object-contain object-center"
+                  />
                 </div>
-              </div>
-            </Link>
+              </Link>
+            ) : (
+              <div className="min-w-0 flex-1" aria-hidden="true" />
+            )}
             <button
               onClick={closeMobileMenu}
               className="header-mobile-menu-close flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--header-border)] bg-[var(--header-hover-bg)] text-[var(--header-text-primary)] hover:bg-[var(--header-active-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--header-focus-ring)] transition-all duration-200 touch-manipulation"
@@ -1402,9 +1132,7 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
                               mounted &&
                               (subItem.href === pathname ||
                                 (subItem.href === '/membership' && pathname?.startsWith('/membership')) ||
-                                (subItem.href === '/mosc' && pathnameMatchesMosc(pathname)) ||
-                                (subItem.href === '/mosc-redesign' && pathnameMatchesMoscRedesign(pathname)) ||
-                                (subItem.href === '/#about-us' && pathname === '/' && locationHash === '#about-us') ||
+                                (subItem.href === '/about' && pathname === '/about') ||
                                 (subItem.href === '/team' && pathname === '/team') ||
                                 (subItem.href === '/sponsors' && pathname === '/sponsors'));
 
@@ -1412,7 +1140,6 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
                               <li key={subItem.name}>
                                 <Link
                                   href={subItem.href}
-                                  prefetch={subItem.href === '/mosc' || subItem.href === '/mosc-redesign' ? false : undefined}
                                   onClick={(e) => {
                                     // Handle smooth scroll for hash links
                                     if (subItem.href.startsWith('/#')) {
@@ -1565,83 +1292,6 @@ export default function Header({ hideMenuItems = false, variant = 'charity', isT
                     <LogOut size={16} aria-hidden="true" />
                     <span>{isSigningOut ? 'Signing Out...' : 'Sign Out'}</span>
                   </button>
-
-                  {/* Mobile Admin Menu */}
-                  {isAdmin && (
-                    <div className="border-t border-[var(--header-border)] pt-4 mt-4">
-                      <div className="text-xs font-semibold text-[var(--header-text-muted)] uppercase tracking-wider mb-3 px-4 font-['Plus_Jakarta_Sans']">
-                        Admin Panel
-                      </div>
-                      <div className="space-y-0.5">
-                        {adminSubmenuItems.map(subItem => {
-                          const hasDropdown = subItem.dropdown && Array.isArray(subItem.dropdown);
-                          const isDropdownOpen = openMobileDropdowns[`admin-${subItem.name}`] || false;
-
-                          if (hasDropdown) {
-                            return (
-                              <div key={subItem.name}>
-                                <button
-                                  onClick={() => setOpenMobileDropdowns(prev => ({ ...prev, [`admin-${subItem.name}`]: !prev[`admin-${subItem.name}`] }))}
-                                  className={`header-mobile-link w-full flex items-center justify-between text-sm py-2.5 ${isDropdownOpen ? 'active' : ''}`}
-                                  aria-label={`Toggle ${subItem.name} submenu`}
-                                  aria-expanded={isDropdownOpen}
-                                >
-                                  <span>{subItem.name}</span>
-                                  <ChevronDown
-                                    size={14}
-                                    className={`text-[var(--header-text-muted)] transition-transform duration-300 ${isDropdownOpen ? 'rotate-180' : ''}`}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                                {isDropdownOpen && (
-                                  <ul className="pl-3 mt-1 space-y-0.5 border-l-2 border-[var(--header-border)] ml-4">
-                                    {subItem.dropdown.map((subSubItem: any) => {
-                                      const isSubSubItemActive = pathname?.startsWith(subSubItem.href);
-                                      return (
-                                        <li key={subSubItem.name}>
-                                          <Link
-                                            href={subSubItem.href}
-                                            className={`
-                                              block py-2 px-4 rounded-lg
-                                              font-['Plus_Jakarta_Sans'] text-xs font-semibold
-                                              transition-all duration-200
-                                              ${isSubSubItemActive
-                                                ? 'text-[var(--header-accent-primary)] bg-[var(--header-active-bg)]'
-                                                : 'text-[var(--header-text-secondary)] hover:text-[var(--header-accent-primary)] hover:bg-[var(--header-hover-bg)]'
-                                              }
-                                            `}
-                                            onClick={closeMobileMenu}
-                                            role="menuitem"
-                                            aria-label={`Navigate to ${subSubItem.name}`}
-                                          >
-                                            {subSubItem.name}
-                                          </Link>
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
-                                )}
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <Link
-                              key={subItem.name}
-                              href={subItem.href}
-                              prefetch={subItem.href === '/mosc' ? false : undefined}
-                              className={`header-mobile-link block text-sm py-2.5 ${pathname?.startsWith(subItem.href) ? 'active' : ''}`}
-                              onClick={closeMobileMenu}
-                              role="menuitem"
-                              aria-label={`Navigate to ${subItem.name}`}
-                            >
-                              {subItem.name}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>

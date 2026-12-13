@@ -49,7 +49,7 @@ docker exec -it <container_id> pg_dump -U event_site_admin -d adwiise_agent_db -
 - **Script:** [reorder_sql_inserts_final.cjs](mdc:code_html_template/SQLS/reorder_sql_inserts_final.cjs)
 - **Input:** `export.sql`
 - **Output:** `corrected_event_media_inserts.ordered.sql`
-- **Maintain:** extend `TABLE_ORDER` when console shows `Extra tables (not in order):` — parents before children; Spring Batch chain: instance → execution → context → params → step → step_context → log.
+- **Maintain:** extend `TABLE_ORDER` when console shows `Extra tables (not in order):` — parents before children (e.g. `event_agenda_item` after `event_media`); Spring Batch chain: instance → execution → context → params → step → step_context → log.
 
 ### Step 3 — Optional renumber (compact PKs + trim batch noise)
 

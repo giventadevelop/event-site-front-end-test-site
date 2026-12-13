@@ -6,6 +6,7 @@ const config = {
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+    './vendor/site-features/src/**/*.{ts,tsx}',
   ],
   darkMode: ["class"],
   theme: {
@@ -147,7 +148,6 @@ const config = {
         display: "var(--font-display)",
         body: "var(--font-body)",
         script: "var(--font-script)",
-        /** MOSC rocket redesign homepage ( /mosc-redesign ) */
         "dm-sans": ["var(--font-dm-sans)", "DM Sans", "ui-sans-serif", "system-ui", "sans-serif"],
         "anek-malayalam": ["var(--font-anek-malayalam)", "Anek Malayalam", "ui-sans-serif", "system-ui", "sans-serif"],
         "syro-primary": ["Poppins", "Arial", "Helvetica", "sans-serif"],

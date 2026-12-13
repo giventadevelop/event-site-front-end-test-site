@@ -1,0 +1,387 @@
+{
+  "designSystem": {
+    "name": "KCNJ / Malayalees.US Site General Design System",
+    "version": "1.0.0",
+    "description": "Design system extracted from the current production frontend (Next.js 15 App Router, Tailwind 3.4). Captures the homepage-and-subpage visual language as implemented today: dark purple particle field, purple glass cards, glassmorphic header, neon hero, gradient-accented section titles, and the shadcn-style semantic token layer. Intended as a verification baseline for later design work.",
+    "lastUpdated": "2026-09-10",
+    "tenant": "KCNJ - Malayalee Cultural Events Federation for Education & Empowerment (Malayalees.US)",
+    "referenceImplementation": {
+      "serverEntry": "src/app/page.tsx",
+      "clientOrchestrator": "src/app/HomePageClient.tsx",
+      "rootLayout": "src/app/layout.tsx",
+      "tokens": ["src/app/globals.css", "src/components/home-particle-background.css", "tailwind.config.ts"],
+      "header": "src/components/Header.tsx",
+      "footer": "src/components/Footer.tsx",
+      "hero": "src/components/HeroSection.tsx",
+      "background": "src/components/HomeParticleBackground.tsx",
+      "sectionChrome": ["src/components/HomeSectionRail.tsx", "src/components/HomeSectionTitle.tsx", "src/components/HomeSectionEyebrow.tsx"],
+      "writtenSpec": "design.md"
+    },
+
+    "designPrinciples": {
+      "overview": "Immersive, community-forward marketing surface: a fixed animated purple particle canvas with translucent purple glass content cards layered above it. Neon/glow accents are reserved for the hero and primary CTAs; everything else is soft, rounded and translucent.",
+      "corePrinciples": [
+        "Layering: fixed decorative canvas at z-0, content in .home-page-layout at z-[1]; sections are transparent so the field shows through.",
+        "Glass everywhere: cards use the shared purple glass gradient, 1px pale-violet border and inset white highlight. No opaque white cards on the particle field.",
+        "One accent gradient for titles: the last word of every section title carries the blue-to-purple gradient with a legibility halo.",
+        "Rounded and soft: 1rem-2rem radii (rounded-2xl / rounded-3xl / rounded-[2rem]); zero hard corners on cards or buttons.",
+        "Motion is feedback: hover lift (-translate-y-2/-3), scale (1.05-1.10), press scale-95, 300ms transitions; scroll reveal and 3D tilt disabled under prefers-reduced-motion.",
+        "Semantic colors for actions (green save, orange reset, red cancel, blue navigation); no two buttons in one group share a background.",
+        "Icons: lucide-react and inline Heroicons-style SVGs only (fill=none stroke=currentColor strokeWidth=2).",
+        "Left-aligned copy on desktop, centered on mobile for page headers."
+      ]
+    },
+
+    "colors": {
+      "particleField": {
+        "description": "Canvas gradient painted by HomeParticleBackground; the page ground on home and all *-page-background subpages.",
+        "gradientStops": [
+          { "stop": 0, "color": "#1a0a2e" },
+          { "stop": 0.35, "color": "#2d1b4e" },
+          { "stop": 0.7, "color": "#1e1b4b" },
+          { "stop": 1, "color": "#0f172a" }
+        ],
+        "particleGlow": "rgba(139, 92, 246, 0.12)",
+        "particleCount": 220,
+        "dprCap": 2
+      },
+      "brand": {
+        "purple600": "#7c3aed",
+        "purple700": "#6d28d9",
+        "violet400": "#a78bfa",
+        "violet300": "#c4b5fd",
+        "violet200": "#ddd6fe",
+        "violet100": "#ede9fe",
+        "indigo950": "#1e1b4b",
+        "amber500": "#f59e0b",
+        "amber400": "#fbbf24",
+        "yellow400": "#facc15",
+        "slate900": "#0f172a",
+        "slate800": "#1e293b"
+      },
+      "titleAccent": {
+        "gradient": "linear-gradient(90deg, #2563eb, #9333ea)",
+        "usage": "HomeSectionTitle last word, background-clip: text, with white drop-shadow halo"
+      },
+      "headerAccent": {
+        "primary": "#6d28d9",
+        "secondary": "#f59e0b",
+        "gradient": "linear-gradient(135deg, #6d28d9 0%, #a855f7 50%, #f59e0b 100%)"
+      },
+      "hero": {
+        "textPrimary": "#14532d",
+        "textSecondary": "#166534",
+        "textMuted": "#4b5563",
+        "accentGold": "#f59e0b",
+        "accentAmber": "#fbbf24",
+        "accentRed": "#ef4444",
+        "neonCyan": "#22d3ee",
+        "neonMagenta": "#e879f9",
+        "neonYellow": "#fde047",
+        "glassBg": "rgba(15, 23, 42, 0.45)",
+        "neonFrameGradient": "linear-gradient(135deg, rgba(34,211,238,0.55), rgba(129,140,248,0.45), rgba(232,121,249,0.5))",
+        "neonFrameShadow": "0 0 28px rgba(34,211,238,0.25), 0 0 56px rgba(99,102,241,0.12), inset 0 0 40px rgba(15,23,42,0.35)",
+        "neonFrameInnerFill": "linear-gradient(rgba(15,23,42,0.55), rgba(15,23,42,0.55))",
+        "donateGlow": "0 0 18px rgba(249, 115, 22, 0.45)",
+        "carouselIcon": "text-cyan-200 (#a5f3fc)"
+      },
+      "legacySectionGround": {
+        "description": "Default light theme used when body.home-page-background is NOT set (admin, forms, non-particle pages).",
+        "sectionBg": "#f0fdf4",
+        "sectionBgGlass": "rgba(240, 253, 244, 0.94)",
+        "emeraldGradients": "from-emerald-50/90 via-green-50 to-emerald-50/80",
+        "darkBand": "bg-gray-800 (#1f2937) / linear-gradient(180deg,#0f172a,#1e293b)",
+        "footer": "bg-gray-900 (#111827) text-gray-300 (#d1d5db)"
+      },
+      "semanticActionColors": {
+        "save": { "bg": "bg-green-100", "hover": "hover:bg-green-200", "iconWell": "bg-green-200", "icon": "text-green-600", "text": "text-green-700" },
+        "reset": { "bg": "bg-orange-100", "hover": "hover:bg-orange-200", "iconWell": "bg-orange-200", "icon": "text-orange-600", "text": "text-orange-700" },
+        "cancel": { "bg": "bg-red-100", "hover": "hover:bg-red-200", "iconWell": "bg-red-200", "icon": "text-red-600", "text": "text-red-700" },
+        "navigate": { "bg": "bg-blue-600", "hover": "hover:bg-blue-700", "active": "active:bg-blue-800", "text": "text-white" },
+        "special": { "bg": "bg-purple-100", "hover": "hover:bg-purple-200", "text": "text-purple-700" },
+        "roleBadge": "text-blue-600 bg-blue-50 px-3 py-1 rounded-full",
+        "metaIconWells": ["bg-blue-100", "bg-green-100", "bg-purple-100"],
+        "rule": "Gray backgrounds are prohibited for buttons in admin/analytics interfaces."
+      },
+      "shadcnSemanticTokens": {
+        "format": "HSL triplets consumed as hsl(var(--token)) in tailwind.config.ts",
+        "light": {
+          "--background": "0 0% 100%",
+          "--foreground": "222.2 84% 4.9%",
+          "--card": "0 0% 100%",
+          "--card-foreground": "222.2 84% 4.9%",
+          "--popover": "0 0% 100%",
+          "--popover-foreground": "222.2 84% 4.9%",
+          "--primary": "222.2 47.4% 11.2%",
+          "--primary-foreground": "210 40% 98%",
+          "--secondary": "210 40% 96.1%",
+          "--secondary-foreground": "222.2 47.4% 11.2%",
+          "--muted": "210 40% 96.1%",
+          "--muted-foreground": "215.4 16.3% 46.9%",
+          "--accent": "210 40% 96.1%",
+          "--accent-foreground": "222.2 47.4% 11.2%",
+          "--destructive": "0 84.2% 60.2%",
+          "--destructive-foreground": "210 40% 98%",
+          "--border": "214.3 31.8% 91.4%",
+          "--input": "214.3 31.8% 91.4%",
+          "--ring": "215 20.2% 65.1%",
+          "--radius": "0.5rem"
+        },
+        "dark": {
+          "--background": "222.2 84% 4.9%",
+          "--foreground": "210 40% 98%",
+          "--card": "222.2 84% 4.9%",
+          "--card-foreground": "210 40% 98%",
+          "--popover": "222.2 84% 4.9%",
+          "--popover-foreground": "210 40% 98%",
+          "--primary": "210 40% 98%",
+          "--primary-foreground": "222.2 47.4% 11.2%",
+          "--secondary": "217.2 32.6% 17.5%",
+          "--secondary-foreground": "210 40% 98%",
+          "--muted": "217.2 32.6% 17.5%",
+          "--muted-foreground": "215 20.2% 65.1%",
+          "--accent": "217.2 32.6% 17.5%",
+          "--accent-foreground": "210 40% 98%",
+          "--destructive": "0 62.8% 30.6%",
+          "--destructive-foreground": "0 85.7% 97.3%",
+          "--border": "217.2 32.6% 17.5%",
+          "--input": "217.2 32.6% 17.5%",
+          "--ring": "217.2 32.6% 17.5%"
+        }
+      }
+    },
+
+    "glassCardSystem": {
+      "description": "Primary card pattern. Activated when body.home-page-background and .home-page-layout are present; globals.css/home-particle-background.css swap the face to purple glass and recolor descendant grays.",
+      "classes": {
+        "face": "homepage-glass-card services-glass-card-face",
+        "shine": "services-glass-card-shine",
+        "wrappers": ["services-glass-card-wrap", "upcoming-events-glass-card-*", "testimonials-glass-card", "featured-event-card-*"]
+      },
+      "tokens": {
+        "--homepage-purple-glass-gradient": "linear-gradient(145deg, rgba(196,181,253,0.96) 0%, rgba(167,139,250,0.94) 48%, rgba(183,148,252,0.95) 100%)",
+        "--homepage-purple-glass-border": "rgba(237, 233, 254, 0.82)",
+        "--homepage-purple-glass-shadow": "0 4px 14px rgba(76,29,149,0.16), 0 1px 0 rgba(255,255,255,0.75) inset",
+        "--homepage-purple-glass-shadow-hover": "0 10px 28px rgba(76,29,149,0.22), 0 1px 0 rgba(255,255,255,0.9) inset"
+      },
+      "border": "1px solid var(--homepage-purple-glass-border)",
+      "radius": "rounded-2xl (1rem) default; rounded-3xl (1.5rem) for testimonials/causes/projects; rounded-[2rem] for team cards",
+      "defaultPadding": "2rem (.services-glass-card-face); set style={{padding:0}} for edge-to-edge media cards",
+      "darkGlassVariant": "bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 (Projects band) — hover:bg-white/15",
+      "textRecolor": "Descendant text-gray-900/800/600/500 are recolored for contrast inside glass; text-gray-700 requires a page-scoped override",
+      "archetypes": {
+        "culturalService": "flex items-start space-x-6; icon well bg-{green|orange|blue|yellow}-100/85 backdrop-blur-sm border rounded-xl",
+        "eventStrip": "flex flex-col md:flex-row; media md:w-[70%], details md:w-[30%]; hairline vertical rule; h-auto md:h-[200px] (live)",
+        "upcomingEvent": "flex h-full flex-col rounded-2xl; content border-t border-white/25 p-5; meta icons w-14 h-14 rounded-xl",
+        "cause": "bg-white rounded-3xl overflow-hidden shadow-md; image h-48 object-cover; hover:-translate-y-2 hover:shadow-2xl",
+        "project": "dark glass; category pill backgroundColor ${color}20; status dot w-3 h-3 rounded-full",
+        "team": "~300x820px fixed; photo h-[400px] lg:h-[450px]; gradient header via nth-child; rounded-[2rem] shadow-lg hover:shadow-2xl hover:-translate-y-3 duration-500",
+        "testimonial": "rounded-3xl p-8 md:p-12; quote mark text-5xl text-yellow-400",
+        "sponsor": "SponsorCard bodyLayout=split; 2-col grid at lg"
+      }
+    },
+
+    "typography": {
+      "fonts": {
+        "body": { "family": "Inter", "source": "next/font/google in layout.tsx", "usage": "Default sans for all body copy and UI" },
+        "brand": { "family": "DM Serif Display", "weights": ["400", "400 italic"], "source": "Google Fonts link", "usage": ".header-logo-brand / .header-logo-primary 'MALAYALEES.US', letter-spacing -0.02em" },
+        "nav": { "family": "Plus Jakarta Sans", "weights": [400, 500, 600, 700], "usage": "Header nav links, font-weight 600, fluid 0.9375rem to 1.0625rem across lg/xl/2xl" },
+        "alsoLoaded": ["Epilogue 300-700", "Sora 400-700"],
+        "iconFonts": ["Font Awesome 5.15.4 (legacy)"],
+        "tailwindHooks": { "font-display": "var(--font-display)", "font-body": "var(--font-body)", "font-script": "var(--font-script)" }
+      },
+      "scale": {
+        "pageTitle": "text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-2 text-center sm:text-left",
+        "pageDescription": "text-xs sm:text-sm text-gray-600 text-center sm:text-left",
+        "sectionTitle": "text-3xl md:text-4xl font-bold (HomeSectionTitle h2)",
+        "displayTitle": "text-4xl md:text-5xl lg:text-6xl font-normal leading-tight tracking-tight (About)",
+        "body": "text-base leading-relaxed text-gray-600 / .home-section-body-text",
+        "eyebrow": "uppercase small label inside white pill with #facc15 mark",
+        "quoteMark": "text-5xl text-yellow-400"
+      },
+      "titleAccentRule": "Always render titles through HomeSectionTitle; never hand-roll the gradient span (it lacks the halo shadow)."
+    },
+
+    "spacing": {
+      "base": "Tailwind 4px scale; 8px multiples for gaps",
+      "pageContainer": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8; paddingTop 120px for fixed header on admin pages",
+      "contentRail": "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 (HomeSectionRail)",
+      "containerCap": "2xl: 1400px, padding 2rem (tailwind container)",
+      "sectionRhythm": { "small": "py-12 (About)", "medium": "py-16 (Live/Upcoming)", "large": "py-24 (Services, Causes, Projects, Testimonials, Sponsors, Contact)" },
+      "sectionMargins": { "small": "mb-4 sm:mb-6 md:mb-8", "medium": "mb-8", "large": "mb-12" },
+      "gridGaps": { "tight": "gap-6 (Projects)", "default": "gap-8", "wide": "lg:gap-12 (Services, Footer)" },
+      "cardPadding": { "event": "p-5", "project": "p-6", "testimonial": "p-8 md:p-12", "glassDefault": "2rem" },
+      "headerBarHeight": { "mobile": "6.5rem", "sm": "7rem", "lg": "7.5rem", "designDocValue": "8rem", "cssVar": "--header-bar-height" },
+      "heroFirstScreen": { "mobile": "calc(100dvh - 9.25rem)", "desktop": "calc(100dvh - 9.75rem)", "cssVar": "--hero-first-screen-height" },
+      "footer": "max-w-7xl pt-16 pb-12; mt-20"
+    },
+
+    "borderRadius": {
+      "shadcnBase": "--radius: 0.5rem (lg), md: calc(-2px), sm: calc(-4px)",
+      "navLink": "0.5rem",
+      "iconWell": "rounded-lg (8px) / rounded-xl (12px)",
+      "button": "rounded-xl (12px) admin actions; rounded-lg (8px) compact",
+      "card": "rounded-2xl (16px) / rounded-3xl (24px) / rounded-[2rem] (32px)",
+      "pill": "rounded-full"
+    },
+
+    "shadows": {
+      "headerScrolled": "0 4px 20px rgba(15, 23, 42, 0.08)",
+      "headerLight": "0 1px 3px rgba(99,67,138,0.04), 0 4px 20px rgba(99,67,138,0.06)",
+      "dropdownLight": "0 10px 40px rgba(99,67,138,0.12), 0 2px 10px rgba(99,67,138,0.08)",
+      "dropdownDark": "0 10px 40px rgba(0, 0, 0, 0.35)",
+      "glass": "var(--homepage-purple-glass-shadow)",
+      "glassHover": "var(--homepage-purple-glass-shadow-hover)",
+      "browseLinkHover": "0 6px 22px rgba(109, 40, 217, 0.45)",
+      "donateGlow": "0 0 18px rgba(249, 115, 22, 0.45)",
+      "tailwind": ["shadow-sm", "shadow-md", "shadow-lg", "shadow-xl", "shadow-2xl"]
+    },
+
+    "header": {
+      "component": "src/components/Header.tsx",
+      "position": "fixed top, height var(--header-bar-height)",
+      "lightTheme": {
+        "--header-bg": "#fefefe",
+        "--header-bg-glass": "rgba(254, 254, 254, 0.92)",
+        "--header-border": "rgba(99, 67, 138, 0.08)",
+        "--header-text-primary": "#1e1b4b",
+        "--header-text-secondary": "#4c4377",
+        "--header-text-muted": "#6b6394",
+        "--header-hover-bg": "rgba(109, 40, 217, 0.04)",
+        "--header-active-bg": "rgba(109, 40, 217, 0.08)",
+        "--header-focus-ring": "rgba(109, 40, 217, 0.3)",
+        "--header-dropdown-bg": "#ffffff",
+        "--header-dropdown-border": "rgba(99, 67, 138, 0.1)"
+      },
+      "particleTheme": {
+        "scope": "body.home-page-background (and *-page-background subpages)",
+        "--header-bg-glass": "transparent at top; dark frosted rgba(30,27,75,0.96) on .header-glass--scrolled",
+        "--header-text-primary": "#f8fafc",
+        "--header-text-secondary": "rgba(248, 250, 252, 0.94)",
+        "--header-text-muted": "rgba(226, 232, 240, 0.88)",
+        "--header-hover-bg": "rgba(255, 255, 255, 0.1)",
+        "--header-active-bg": "rgba(167, 139, 250, 0.28)",
+        "--header-border": "rgba(255, 255, 255, 0.14)",
+        "--header-dropdown-bg": "rgba(30, 27, 75, 0.96)",
+        "--header-dropdown-border": "rgba(196, 181, 253, 0.35)",
+        "--header-focus-ring": "rgba(196, 181, 253, 0.55)"
+      },
+      "glass": "backdrop-filter: blur(20px) saturate(180%)",
+      "brand": "MALAYALEES.US in DM Serif Display, #7c3aed, drop-shadow, group-hover scale 1.05",
+      "navLink": "inline-flex h-10 (2.5rem) rounded 0.5rem; transition all 0.25s cubic-bezier(0.4,0,0.2,1)",
+      "scrollTransition": "0.35s cubic-bezier(0.4,0,0.2,1)",
+      "navItems": ["Home", "About (/#about-us)", "Events", "Features (dropdown: Polls, Focus Groups, Profile, Members, Membership, MOSC)", "Calendar", "Gallery", "Contact (/#contact)"],
+      "mobile": "Hamburger / X toggle (lucide-react); horizontal nav collapses below lg"
+    },
+
+    "buttons": {
+      "conventions": "transition-all duration-300; hover scale 1.05-1.10; active:scale-95; focus:ring-2 focus:ring-offset-2; title + aria-label required; labels centered inside buttons",
+      "neonBrowseLink": {
+        "class": "hero-browse-link-neon",
+        "base": "dark pill rgba(15,23,42,0.78), white text + text-shadow, border rgba(255,255,255,0.28), rounded-full",
+        "hover": "background rgba(109,40,217,0.92), box-shadow 0 6px 22px rgba(109,40,217,0.45)",
+        "usage": "All 'View all' / 'See all' / 'Show more' CTAs"
+      },
+      "donate": { "component": "GivebutterDonateButton", "class": "hero-donate-button-neon", "glow": "0 0 18px rgba(249,115,22,0.45)", "icon": "lucide Heart filled" },
+      "carouselControl": { "class": "hero-carousel-control", "size": "w-12 h-12 rounded-full", "icon": "text-cyan-200", "states": "hover:scale-110 active:scale-95; revealed on hover / 3s after touch", "z": "z-20" },
+      "formAction": {
+        "container": "flex flex-row gap-2 sm:gap-3 mt-4",
+        "base": "flex-1 flex-shrink-0 h-14 rounded-xl flex items-center justify-center gap-0 sm:gap-3 transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed",
+        "iconWell": "w-10 h-10 rounded-lg bg-{color}-200",
+        "icon": "w-6 h-6 text-{color}-600 inline SVG",
+        "text": "font-semibold text-{color}-700 hidden sm:inline",
+        "variants": { "save": "green", "reset": "orange", "cancel": "red" }
+      },
+      "eventCta": { "upcoming": "h-14 rounded-xl bg-green-100 hover:bg-green-200 hover:scale-105", "featured": "h-9 rounded-lg border border-emerald-200/90 bg-emerald-50" },
+      "backToTop": { "component": "BackToTopButton", "class": "fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xl hover:shadow-2xl hover:scale-110 active:scale-95", "trigger": "pageYOffset > 300" },
+      "footerSocial": { "class": "w-10 h-10 rounded-lg transition-all duration-300 hover:scale-110 active:scale-95", "hover": "brand-colored bg (hover:bg-blue-600, hover:bg-pink-600, ...) + matching focus ring" },
+      "testimonialNav": "w-12 h-12 rounded-full border-2 border-yellow-400 bg-yellow-400/10 hover:bg-yellow-400 hover:text-white hover:scale-110"
+    },
+
+    "sectionChrome": {
+      "HomeSectionRail": "flex row: left vertical eyebrow rail (.home-section-rail__aside) + .home-section-rail__content flex-1 min-w-0; container max-w-6xl; rail turns horizontal at or below 639px",
+      "HomeSectionEyebrow": "white rounded-full pill, #facc15 mark, soft shadow; classes .home-section-eyebrow / -stack / -mark / -label",
+      "HomeSectionTitle": "h2/h3; last word wrapped in .home-section-title-accent (blue-purple gradient text + white drop-shadow halo); lead in .home-section-title-lead"
+    },
+
+    "hero": {
+      "component": "src/components/HeroSection.tsx -> DynamicHeroImage",
+      "structure": "section.hero-container-split.hero-container-neon > .hero-split-row > .hero-top-row: .hero-brand-card (Kerala backwaters image, ~30vw) + .hero-right-panel (.hero-slideshow-neon-frame > .hero-slideshow-wrapper.hero-image-tilt-panel, ~65vw); .hero-left-cta-card (Our Mission thumbnail + Donate); .hero-browse-container",
+      "slideshow": { "crossfadeMs": 420, "kenBurns": "scale 1 -> 1.12 via requestAnimationFrame, min 5s", "defaultDurationMs": 8000, "durationClamp": "1s-600s from homePageHeroDisplayDurationSeconds", "selectionRule": "4-month rule: no events within 4 months -> up to 24 standalone images; else event posters first + up to 12 standalone; default poster always appended" },
+      "assets": { "brand": "/images/hero_section/wooden-boat-under-coconut-tree-riverside_ver_2.jpg", "defaultPoster": "/images/hero_section/default_hero_section_second_column_poster.jpeg", "missionLogo": "/images/logos/Malayalees_US/image.png" },
+      "imageSizes": { "brand": "(max-width:767px) 100vw, 30vw", "slideshow": "(max-width:768px) 100vw, 65vw" }
+    },
+
+    "footer": {
+      "component": "src/components/Footer.tsx",
+      "ground": "bg-gray-900 text-gray-300 edge-to-edge mt-20; transparent on body.home-page-background (footer.footer-edge-to-edge)",
+      "grid": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12 inside max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-12",
+      "columns": ["Logo + blurb + tenant-driven social icons", "Get in Touch (MapPin/Phone/Mail, blue-400 icons)", "Quick Links", "Ways to Help"],
+      "copyrightBar": "border-t border-gray-800; Privacy / Terms / Accessibility",
+      "linkHover": "hover:text-white or hover:text-blue-400 + hover:translate-x-1"
+    },
+
+    "animations": {
+      "transitions": { "default": "transition-all duration-300", "slow": "duration-500 / duration-700 (team card, photo zoom)", "header": "0.25s / 0.35s cubic-bezier(0.4,0,0.2,1)" },
+      "hoverLift": ["hover:-translate-y-2", "hover:-translate-y-3"],
+      "hoverScale": ["hover:scale-105", "hover:scale-110", "group-hover:scale-105", "group-hover:scale-110"],
+      "press": "active:scale-95",
+      "scrollReveal": "IntersectionObserver threshold 0.12; stagger --services-reveal-delay = index*80ms; team animationDelay index*150ms",
+      "tilt3d": "perspective(1100px) rotateX/Y up to 6deg/8deg, translateZ up to 26px; disabled under prefers-reduced-motion",
+      "keyframes": { "accordion-down": "0.2s ease-out", "accordion-up": "0.2s ease-out", "marquee-slow": "30s linear infinite translateX(0 -> -100%)" },
+      "heroCrossfade": "420ms opacity, dual layers .hero-crossfade-layer.is-visible",
+      "reducedMotion": "Tilt and reveal check prefers-reduced-motion; canvas is aria-hidden"
+    },
+
+    "breakpoints": {
+      "sm": "640px", "md": "768px", "lg": "1024px", "xl": "1280px", "2xl": "1536px (container cap 1400px)",
+      "behaviors": {
+        "base": "single column; hero brand -> slideshow -> CTA stacked; touch controls",
+        "sm": "px-6; eyebrow rail switches from vertical to horizontal at/below 639px",
+        "md": "event strips 70/30 horizontal; Services/Causes/Projects/Contact 2-col",
+        "lg": "Upcoming/Sponsors 2-col; Projects 4-col; About split; nav padding/font step",
+        "xl": "nav link sizing increases",
+        "2xl": "container 1400px; nav padding max"
+      },
+      "themedSiblingRoutes": { "syro-tablet": "991px", "syro-mobile": "576px" }
+    },
+
+    "accessibility": {
+      "landmarks": ["header", "main", "footer role=contentinfo", "nav", "section aria-label=Homepage hero"],
+      "iconOnlyControls": "aria-label + title required",
+      "focus": "focus:ring-2 focus:ring-offset-2; header uses --header-focus-ring; never default browser ring",
+      "touchTargets": "44-56px minimum (w-12 h-12, h-14, min-w-[56px]); touch-manipulation on back-to-top",
+      "contrast": "title accent gets white drop-shadow over imagery; dark sections use white text on #0f172a / gray-800"
+    },
+
+    "subpageRecipe": {
+      "description": "How any route replicates the homepage look (verified pattern from /team, /events, /membership).",
+      "steps": [
+        "useLayoutEffect: document.body.classList.add('home-page-background', '<page>-page-background'); remove both on unmount",
+        "Render <HomeParticleBackground /> then <div className='home-page-layout relative z-[1] w-full overflow-x-hidden'>",
+        "Use <HomeSectionEyebrow label=.../> and <HomeSectionTitle>...</HomeSectionTitle> for headings",
+        "Add 'homepage-glass-card services-glass-card-face' to card containers; style={{padding:0}} for edge-to-edge media",
+        "Add body.<page>-page-background selectors to the shared .header-glass rules in home-particle-background.css",
+        "Set bespoke hero/section backgrounds to transparent so the particle field shows through"
+      ]
+    },
+
+    "coexistingThemes": {
+      "note": "tailwind.config.ts also carries palettes for sibling tenant routes; they are NOT part of the KCNJ visual language and must not leak into KCNJ pages.",
+      "mosc": { "parchment": ["#F5EDD8", "#EDE0C4", "#F0E6CC", "#FDFAF3"], "burgundy": ["#C0284A", "#8B1030", "#E8406A", "#E8899A"], "warmBrown": ["#7A1E35", "#9E2A48", "#3D0D0D"], "warmGold": ["#C8860A", "#A06808", "#E8A830"], "warmGray": ["#D4C4C4", "#9E8080", "#5C3D3D"], "fonts": ["DM Sans", "Anek Malayalam"] },
+      "syroMalabar": { "red": "#dc3545", "blue": "#0b2848", "orange": "#ff7903", "purple": "#6e1b48", "maroon": "#77121b", "fonts": ["Poppins", "Playfair Display"], "spacing": "5/10/15/20/30/40/60px", "shadows": { "header": "#0b28487d 0px 10px 25px -10px", "card": "rgba(50,50,93,0.25) 0px 6px 12px -2px, rgba(0,0,0,0.3) 0px 3px 7px -3px" } }
+    },
+
+    "verificationChecklist": [
+      "Body carries home-page-background on marketing routes; particle canvas gradient stops match colors.particleField",
+      "Cards use --homepage-purple-glass-* tokens (no opaque white cards on the particle field)",
+      "Section titles rendered via HomeSectionTitle with #2563eb -> #9333ea accent",
+      "Header brand in DM Serif Display #7c3aed; nav in Plus Jakarta Sans 600",
+      "Buttons: 300ms transitions, hover scale, active:scale-95, visible focus ring, aria-label + title",
+      "No gray button backgrounds and no duplicate colors within a button group",
+      "Radii >= 0.5rem everywhere; cards rounded-2xl or larger",
+      "Icons are lucide-react or inline Heroicons-style SVG (stroke currentColor, strokeWidth 2)",
+      "prefers-reduced-motion disables tilt and reveal"
+    ]
+  }
+}

@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import {
   fetchPublishedPublicProfileForPagesServer,
   fetchTenantOrganizationForProfilePagesServer,
 } from '@/lib/profileSiteServer';
 import { ProfileContactPageClient } from '@/components/profile/ProfileContactPageClient';
+import PublicContactPage from '@/components/public/PublicContactPage';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +27,7 @@ export default async function ProfileContactPage() {
     fetchPublishedPublicProfileForPagesServer(),
     fetchTenantOrganizationForProfilePagesServer(),
   ]);
-  if (!profile) notFound();
+  if (!profile) return <PublicContactPage />;
 
   const address = org ? formatOrgAddress(org) : null;
 

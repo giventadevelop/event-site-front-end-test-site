@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Verification of KANJ.org vs Our Site comparison features against kcnj-prod: implemented, not implemented, and partial.">
+    <title>KANJ vs Our Site — Implementation Verification (kcnj-prod)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 20px 20px 48px;
+            background: #fff;
+        }
+        h1 {
+            font-size: 2.2em;
+            border-bottom: 3px solid #0066cc;
+            padding-bottom: 12px;
+            margin-bottom: 8px;
+        }
+        .doc-meta {
+            color: #555;
+            font-size: 0.95em;
+            margin-bottom: 20px;
+        }
+        .doc-meta a { color: #0066cc; font-weight: 600; }
+        h2 {
+            font-size: 1.55em;
+            border-left: 4px solid #0066cc;
+            padding-left: 14px;
+            margin-top: 32px;
+            margin-bottom: 14px;
+        }
+        p { margin-bottom: 12px; }
+        ul { margin: 10px 0 14px 24px; }
+        li { margin-bottom: 8px; }
+        a { color: #0066cc; }
+        a:focus { outline: 2px solid #0066cc; outline-offset: 2px; }
+
+        .lead {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e7f0 100%);
+            border-left: 4px solid #0066cc;
+            border-radius: 8px;
+            padding: 18px 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0, 102, 204, 0.08);
+        }
+
+        .toc {
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f2ff 100%);
+            border-left: 4px solid #0066cc;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 24px 0;
+        }
+        .toc h2 { margin-top: 0; border: none; padding: 0; font-size: 1.25em; }
+        .toc ul { margin: 12px 0 0 20px; }
+        .toc a { font-weight: 600; }
+
+        .section-container {
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f2ff 100%);
+            border-left: 4px solid #0066cc;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 22px 0;
+            box-shadow: 0 2px 8px rgba(0, 102, 204, 0.1);
+        }
+        .section-container.strength {
+            background: linear-gradient(135deg, #e6ffe6 0%, #ccffcc 100%);
+            border-left-color: #28a745;
+        }
+        .section-container.gap {
+            background: linear-gradient(135deg, #fff5e6 0%, #ffe6cc 100%);
+            border-left-color: #ff9800;
+        }
+        .section-container.partial {
+            background: linear-gradient(135deg, #fff8e6 0%, #ffecb3 100%);
+            border-left-color: #e65100;
+        }
+        .section-container.overview {
+            background: linear-gradient(135deg, #f0e6ff 0%, #e6ccff 100%);
+            border-left-color: #7b1fa2;
+        }
+
+        .section-header {
+            background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
+            color: white;
+            padding: 12px 20px;
+            margin: -20px -20px 18px -20px;
+            border-radius: 8px 8px 0 0;
+            font-size: 1.15em;
+            font-weight: bold;
+        }
+        .section-container.strength .section-header {
+            background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
+        }
+        .section-container.gap .section-header {
+            background: linear-gradient(135deg, #e65100 0%, #bf360c 100%);
+        }
+        .section-container.partial .section-header {
+            background: linear-gradient(135deg, #ef6c00 0%, #e65100 100%);
+        }
+        .section-container.overview .section-header {
+            background: linear-gradient(135deg, #7b1fa2 0%, #6a1b9a 100%);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 14px 0;
+            font-size: 0.95em;
+            background: #fff;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        }
+        thead th {
+            background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
+            color: #fff;
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+        }
+        tbody td {
+            padding: 11px 14px;
+            border-bottom: 1px solid #e0e8f0;
+            vertical-align: top;
+        }
+        tbody tr:hover { background: #f5faff; }
+        tbody tr:last-child td { border-bottom: none; }
+
+        code, .code-inline {
+            background: #e8f4f8;
+            color: #0d3b66;
+            padding: 2px 7px;
+            border-radius: 3px;
+            border: 1px solid #b8d4e3;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .status-yes { color: #1e7e34; font-weight: 600; }
+        .status-no { color: #c62828; font-weight: 600; }
+        .status-partial { color: #e65100; font-weight: 600; }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+            margin-right: 6px;
+        }
+        .badge-yes { background: #d4edda; color: #155724; }
+        .badge-no { background: #f8d7da; color: #721c24; }
+        .badge-partial { background: #fff3cd; color: #856404; }
+
+        .info-box {
+            background: #d1ecf1;
+            border-left: 4px solid #0c5460;
+            padding: 14px 16px;
+            border-radius: 6px;
+            margin: 16px 0;
+            font-size: 0.95em;
+        }
+        .info-box code {
+            background: #e8f4f8;
+            color: #0d3b66;
+            border: 1px solid #b8d4e3;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>KANJ vs Our Site — Implementation Verification</h1>
+    <p class="doc-meta">
+        <strong>Source checklist:</strong>
+        <a href="KANJ_vs_OurSite_Comparison.html">KANJ_vs_OurSite_Comparison.html</a><br>
+        <strong>Verified project:</strong> <code>kcnj-prod</code><br>
+        <strong>Verification date:</strong> September 11, 2026<br>
+        <strong>Note:</strong> Verification only — no code was changed for this document.
+    </p>
+
+    <div class="lead">
+        <p>This page lists which features from the KANJ comparison checklist are <strong>implemented</strong>, <strong>not implemented</strong>, or only <strong>partial</strong> in <code>kcnj-prod</code>.</p>
+        <p>Scope: the seven UX differences plus “our strengths” from the comparison HTML. Broader KANJ items in
+            <a href="KANJ_vs_OurSite_Analysis.md">KANJ_vs_OurSite_Analysis.md</a> (Academy courses, etc.) were not part of this check.</p>
+    </div>
+
+    <nav class="toc" aria-label="Table of contents">
+        <h2>Contents</h2>
+        <ul>
+            <li><a href="#implemented">Implemented</a></li>
+            <li><a href="#not-implemented">Not implemented</a></li>
+            <li><a href="#partial">Partial</a></li>
+            <li><a href="#priorities">Bottom line vs P1–P4 priorities</a></li>
+            <li><a href="#related">Related files</a></li>
+        </ul>
+    </nav>
+
+    <h2 id="implemented">Implemented</h2>
+    <div class="section-container strength">
+        <div class="section-header">Present in kcnj-prod</div>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Feature (from the doc)</th>
+                    <th scope="col">Evidence in this repo</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Rich homepage / high visual density</td>
+                    <td><code>ModernistHomePage</code>, poster hero, featured/upcoming events, team, contact block, glass/organic styling</td>
+                </tr>
+                <tr>
+                    <td>Homepage sponsors strip</td>
+                    <td><code>OurSponsorsSection</code> on the homepage</td>
+                </tr>
+                <tr>
+                    <td>Dedicated sponsors page + nav</td>
+                    <td><code>/sponsors</code> page; Header “Sponsors”; homepage “See All Sponsors” → <code>/sponsors</code></td>
+                </tr>
+                <tr>
+                    <td>Contact section (info channels)</td>
+                    <td>Homepage <code>ContactSection</code> (location / phone / email / social)</td>
+                </tr>
+                <tr>
+                    <td>Event platform depth</td>
+                    <td>Event detail routes, ticket types admin, Stripe checkout/manual checkout, discount codes, media galleries</td>
+                </tr>
+                <tr>
+                    <td>QR / check-in admin</td>
+                    <td>Admin QR scan + check-in analytics routes</td>
+                </tr>
+                <tr>
+                    <td>Multi-tenant admin + Clerk</td>
+                    <td>Admin area, tenant settings, Clerk auth</td>
+                </tr>
+                <tr>
+                    <td>Polls</td>
+                    <td>Public <code>/polls</code> + admin poll management</td>
+                </tr>
+                <tr>
+                    <td>Sponsor visibility as a strength</td>
+                    <td>Homepage strip + full sponsors directory (stronger than the doc’s May 2026 “homepage only” note)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 id="not-implemented">Not implemented</h2>
+    <div class="section-container gap">
+        <div class="section-header">Missing vs KANJ checklist</div>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Feature (from the doc)</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Event social sharing (Facebook / X / WhatsApp / copy link / Web Share on event pages or cards)</td>
+                    <td><span class="badge badge-no">Missing</span> Not found on <code>/events/[id]</code> or homepage event cards</td>
+                </tr>
+                <tr>
+                    <td>Event Open Graph / Twitter Card meta on event detail pages</td>
+                    <td><span class="badge badge-no">Missing</span> No <code>generateMetadata</code> / <code>openGraph</code> / <code>twitter</code> on event detail routes</td>
+                </tr>
+                <tr>
+                    <td>One-click upcoming-card flip/rotate to show details without leaving the list</td>
+                    <td><span class="badge badge-no">Missing</span> Cards navigate to <code>/events/[id]</code> (hover tilt ≠ flip-to-detail)</td>
+                </tr>
+                <tr>
+                    <td>Live chat widget (Intercom / Crisp / Tawk / etc.)</td>
+                    <td><span class="badge badge-no">Missing</span> No chat widget integration</td>
+                </tr>
+                <tr>
+                    <td>“Send us a message” with topic routing / inquiry inbox for the main community site</td>
+                    <td><span class="badge badge-no">Missing</span> Homepage contact is display-only (<code>mailto</code>/<code>tel</code>); <code>/contact</code> is profile-oriented; MOSC contact API is a log-only stub without topic routing or email delivery</td>
+                </tr>
+                <tr>
+                    <td>Optional “simple mode” / KANJ-level minimal graphics</td>
+                    <td><span class="badge badge-no">Missing</span> No simplified homepage variant</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 id="partial">Partial</h2>
+    <div class="section-container partial">
+        <div class="section-header">Opportunities — not full gaps</div>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Feature</th>
+                    <th scope="col">Why partial</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Ticket / checkout UX “as modern as KANJ”</td>
+                    <td><span class="badge badge-partial">Partial</span> Stripe + ticket selection + checkout/manual flows exist; the doc’s ask was a polished multi-step/modern checkout UI refresh — that polish bar is not clearly met as a deliberate redesign</td>
+                </tr>
+                <tr>
+                    <td>Contact / messaging overall</td>
+                    <td><span class="badge badge-partial">Partial</span> Contact <em>info</em> exists; structured “Send us a message” service as described in the doc does not</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 id="priorities">Bottom line vs the doc’s P1–P4 priorities</h2>
+    <div class="section-container overview">
+        <div class="section-header">Priority summary</div>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Priority in the HTML</th>
+                    <th scope="col">In this project?</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>P1 Event social sharing + OG meta</td>
+                    <td class="status-no">No</td>
+                </tr>
+                <tr>
+                    <td>P1 “Send us a message” + topic routing</td>
+                    <td class="status-no">No (info contact only)</td>
+                </tr>
+                <tr>
+                    <td>P2 Ticket/checkout UI refresh</td>
+                    <td class="status-partial">Partial (working backend/UI; not a KANJ-style redesign)</td>
+                </tr>
+                <tr>
+                    <td>P2 Dedicated sponsors page + nav</td>
+                    <td class="status-yes">Yes</td>
+                </tr>
+                <tr>
+                    <td>P3 Card flip / inline expand</td>
+                    <td class="status-no">No</td>
+                </tr>
+                <tr>
+                    <td>P3 Chat widget</td>
+                    <td class="status-no">No</td>
+                </tr>
+                <tr>
+                    <td>P4 Simplified visual mode</td>
+                    <td class="status-no">No</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 id="related">Related files</h2>
+    <div class="info-box">
+        <ul>
+            <li>Comparison HTML: <a href="KANJ_vs_OurSite_Comparison.html"><code>KANJ_vs_OurSite_Comparison.html</code></a></li>
+            <li>Extended analysis: <a href="KANJ_vs_OurSite_Analysis.md"><code>KANJ_vs_OurSite_Analysis.md</code></a></li>
+            <li>Folder README: <a href="README.md"><code>README.md</code></a></li>
+        </ul>
+    </div>
+
+</body>
+</html>

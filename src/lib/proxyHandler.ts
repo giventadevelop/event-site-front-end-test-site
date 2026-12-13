@@ -161,17 +161,17 @@ export function createProxyHandler({ injectTenantId = true, allowedMethods = ['G
             payload: json
           });
         } else if (method === 'POST' || method === 'PUT') {
-          // CRITICAL: Read raw body for POST/PUT when bodyParser is disabled
-          // If req.body exists (bodyParser enabled), use it; otherwise read raw body
-          if (body && typeof body === 'object' && Object.keys(body).length > 0) {
-            // Body already parsed by Next.js bodyParser - use it directly
+          // CRITICAL: Read raw body for POST/PUT when bodyParser is disabled.
+          // If bodyParser already ran, req.body is an object (including {} for empty
+          // POSTs like send-confirmation-email). Do not call getRawBody in that case —
+          // the stream is already consumed and listeners hang until the 5s timeout.
+          if (body !== undefined && body !== null && typeof body === 'object' && !Buffer.isBuffer(body)) {
             console.log('[PROXY] Using req.body (already parsed by bodyParser):', body);
             payload = body;
           } else {
-            // BodyParser is disabled or body is empty - read raw body
+            // BodyParser disabled or body not populated — read raw stream
             console.log('[PROXY] Reading raw body for POST/PUT request (bodyParser disabled or empty)');
             try {
-              // Add timeout to prevent hanging
               const rawBodyPromise = getRawBody(req);
               const timeoutPromise = new Promise((_, reject) =>
                 setTimeout(() => reject(new Error('Raw body read timeout after 5 seconds')), 5000)
@@ -196,15 +196,13 @@ export function createProxyHandler({ injectTenantId = true, allowedMethods = ['G
                   throw new Error(`Invalid JSON in request body: ${e}`);
                 }
               } else {
-                // Fallback to req.body if raw body is empty
-                console.log('[PROXY] Raw body is empty, using req.body as fallback');
-                payload = body;
+                console.log('[PROXY] Raw body is empty, using empty object');
+                payload = {};
               }
             } catch (e) {
               console.error('[PROXY] Failed to read raw body:', e);
-              // Fallback to req.body if raw body read fails
-              console.log('[PROXY] Falling back to req.body due to raw body read error:', e);
-              payload = body;
+              console.log('[PROXY] Falling back to empty object due to raw body read error:', e);
+              payload = (typeof body === 'object' && body) ? body : {};
             }
           }
           // Apply tenantId injection for POST/PUT requests if needed
@@ -462,6 +460,21 @@ export function createProxyHandler({ injectTenantId = true, allowedMethods = ['G
           // Try to parse as JSON, fallback to text if not JSON
           try {
             const data = JSON.parse(text);
+            // Reads by id are not tenant-filtered by the backend: never show another tenant's row
+            // (for example /events/<id of another site's event>).
+            if (
+              apiRes.ok &&
+              /\/\d+$/.test(path) &&
+              data &&
+              typeof data === 'object' &&
+              !Array.isArray(data) &&
+              typeof data.tenantId === 'string' &&
+              data.tenantId &&
+              data.tenantId !== tenantId
+            ) {
+              res.status(404).json({ error: 'Resource not found' });
+              return;
+            }
             res.status(apiRes.status).json(data);
           } catch (parseError) {
             // If not JSON, return as text with appropriate content type

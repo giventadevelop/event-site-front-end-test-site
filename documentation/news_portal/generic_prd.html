@@ -69,7 +69,7 @@
       <span class="tag">Draft · News Portal</span>
       <h1>PRD: News Portal – Generic Design &amp; Scope</h1>
       <p>
-        <strong>Project:</strong> MCEFEE Multi-Tenant Event Management Platform<br />
+        <strong>Project:</strong> KCNJ Multi-Tenant Event Management Platform<br />
         <strong>Document Version:</strong> 1.0<br />
         <strong>Date:</strong> January 2026<br />
         <strong>Status:</strong> Draft
@@ -80,7 +80,7 @@
       <h2 id="executive-summary">Executive Summary</h2>
       <p>
         This document defines the generic design and scope for a <strong>News Portal</strong> feature within the existing
-        MCEFEE platform. The portal replaces the legacy WordPress-hosted static HTML news site (e.g. catholicatenews.in)
+        KCNJ platform. The portal replaces the legacy WordPress-hosted static HTML news site (e.g. catholicatenews.in)
         with a dynamic, database-driven section. News is categorized (Main News, Featured News, Press Release, Flash News, etc.),
         and each display section can have its own configurable banner/hero image managed by editors via an admin dashboard.
         The News Portal is a separate page reachable from the main site menu and presents content from the database with
@@ -116,7 +116,7 @@
           <li><strong>Backend:</strong> Spring Boot service in <code class="inline">E:\project_workspace\malayalees-us-site-boot</code></li>
           <li><strong>Batch Jobs:</strong> Spring Batch in <code class="inline">E:\project_workspace\adwiise-agent-batch-jobs</code></li>
           <li><strong>Legacy Reference:</strong> <code class="inline">E:\project_workspace\catholicatenews_in\index.html</code> (WordPress-exported static HTML)</li>
-          <li><strong>Schema Reference:</strong> <code class="inline">code_html_template/SQLS/Current_Sqls/Event_Site_Manager_Latest_Schema.sql</code></li>
+          <li><strong>Schema Reference:</strong> <code class="inline">code_html_template/SQLS/Current_Sqls/Latest_Schema_Post__Blob_Claude_12.sql</code></li>
           <li><strong>API Schema:</strong> <code class="inline">documentation/Swagger_API_Docs/api-docs.json</code></li>
           <li><strong>UI Standards:</strong> <code class="inline">.cursor/rules/ui_style_guide.mdc</code>, <code class="inline">mosc_styling_standards.mdc</code></li>
           <li><strong>API Rules:</strong> <code class="inline">nextjs_api_routes.mdc</code> for REST/proxy patterns</li>
@@ -233,7 +233,7 @@
       <section id="database-design">
         <div class="divider"></div>
         <h2>6. Database Design</h2>
-        <p>New tables follow existing schema patterns: <code class="inline">tenant_id</code>, <code class="inline">created_at</code>, <code class="inline">updated_at</code> where applicable (see <code class="inline">Event_Site_Manager_Latest_Schema.sql</code>).</p>
+        <p>New tables follow existing schema patterns: <code class="inline">tenant_id</code>, <code class="inline">created_at</code>, <code class="inline">updated_at</code> where applicable (see <code class="inline">Latest_Schema_Post__Blob_Claude_12.sql</code>).</p>
         <h3>Proposed Tables</h3>
         <ul>
           <li>
@@ -291,7 +291,7 @@
       </section>
 
       <footer>
-        <p>News Portal PRD – Generic Design · MCEFEE Platform</p>
+        <p>News Portal PRD – Generic Design · KCNJ Platform</p>
       </footer>
     </main>
   </body>

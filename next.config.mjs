@@ -28,6 +28,9 @@ const nextConfig = {
   },
   reactStrictMode: true,
 
+  // Shared satellite features ship TypeScript source; compile them with the app.
+  transpilePackages: ['@adwiise/site-features'],
+
   // Enable image optimization
   images: {
     remotePatterns: [
@@ -77,21 +80,8 @@ const nextConfig = {
   // exceeds the ~220MB SSR cap. `next dev` still uses Turbopack by default.
   turbopack: {},
 
-  // No redirects from /mosc; /mosc-old exists on its own (rewrite only)
-
   async redirects() {
-    return [
-      {
-        source: '/mosc-redesign/spiritual-organizations',
-        destination: '/mosc-redesign/spiritual-organizations-cms',
-        permanent: true,
-      },
-      {
-        source: '/mosc-redesign/spiritual-organizations/:slug',
-        destination: '/mosc-redesign/spiritual-organizations-cms/:slug',
-        permanent: true,
-      },
-    ];
+    return [];
   },
 
   // Clerk FAPI proxy is now handled by clerkMiddleware's frontendApiProxy option (v7+).
@@ -104,6 +94,12 @@ const nextConfig = {
   // Configure headers if needed
   async headers() {
     return [
+      {
+        source: '/ads.txt',
+        headers: [
+          { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
+        ],
+      },
       // Global CORS headers for all API routes (essential for mobile browsers)
       {
         source: '/api/:path*',
@@ -178,6 +174,7 @@ const nextConfig = {
 
   // Enable experimental features if needed
   experimental: {
+    agentUpgrade: 'security',
     // Allow large multipart bodies (e.g. multi-file media upload) so middleware does not truncate at 10MB
     proxyClientMaxBodySize: '100mb',
     serverActions: {
@@ -282,11 +279,6 @@ const nextConfig = {
     NEXT_PUBLIC_GIVEBUTTER_CAMPAIGN_ID: process.env.NEXT_PUBLIC_GIVEBUTTER_CAMPAIGN_ID,
     NEXT_PUBLIC_GIVEBUTTER_WIDGET_ID: process.env.NEXT_PUBLIC_GIVEBUTTER_WIDGET_ID,
 
-    // Memberstack (member portal; client-side widget uses public key; optional plan/price IDs for signup and checkout)
-    NEXT_PUBLIC_MEMBERSTACK_PUBLIC_KEY: process.env.NEXT_PUBLIC_MEMBERSTACK_PUBLIC_KEY,
-    NEXT_PUBLIC_MEMBERSTACK_PROJECT_ID: process.env.NEXT_PUBLIC_MEMBERSTACK_PROJECT_ID,
-    NEXT_PUBLIC_MEMBERSTACK_FREE_PLAN_ID: process.env.NEXT_PUBLIC_MEMBERSTACK_FREE_PLAN_ID,
-    NEXT_PUBLIC_MEMBERSTACK_BRONZE_PRICE_ID: process.env.NEXT_PUBLIC_MEMBERSTACK_BRONZE_PRICE_ID,
 
     // Additional environment variables required in production
     CLERK_WEBHOOK_SECRET: process.env.CLERK_WEBHOOK_SECRET,

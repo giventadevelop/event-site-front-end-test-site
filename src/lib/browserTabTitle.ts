@@ -3,8 +3,7 @@
  * and hover tooltips can identify pages when many tabs are open.
  */
 
-const MOSC_BRAND = 'Malankara Orthodox Syrian Church';
-const APP_BRAND = 'Event Site Manager';
+const APP_BRAND = 'KCNJ';
 const ADMIN_BRAND = 'Admin';
 
 /** Known path segments → searchable labels (keywords for tab search / hover). */
@@ -45,41 +44,18 @@ const SEGMENT_LABELS: Record<string, string> = {
   contact: 'Contact',
   'sign-in': 'Sign In',
   'sign-up': 'Sign Up',
-  'mosc-redesign': 'MOSC',
-  mosc: 'MOSC',
-  'saints-cms': 'Saints & Blessed',
   saints: 'Saints',
-  'holy-synod-cms': 'Holy Synod',
-  'holy-synod': 'Holy Synod',
   directory: 'Directory',
   dioceses: 'Dioceses',
   news: 'News',
-  'kalpana-cms': 'Kalpana',
-  kalpana: 'Kalpana',
-  'institutions-cms': 'Institutions',
   institutions: 'Institutions',
-  'spiritual-organizations-cms': 'Spiritual Organizations',
-  'spiritual-organizations': 'Spiritual Organizations',
-  'publications-cms': 'Publications',
   publications: 'Publications',
-  'training-cms': 'Training',
   training: 'Training',
-  'theological-seminaries-cms': 'Theological Seminaries',
-  'theological-seminaries': 'Theological Seminaries',
-  'pilgrim-centres': 'Pilgrim Centres',
-  'the-church': 'The Church',
-  ecumenical: 'Ecumenical',
-  'liturgical-calendar': 'Liturgical Calendar',
-  lectionary: 'Lectionary',
-  'mosc-calendar': 'MOSC Calendar',
-  'contact-form-email': 'Contact Form Email',
   'privacy-policy': 'Privacy Policy',
   'terms-of-use': 'Terms of Use',
-  catholicate: 'Catholicate',
   'photo-gallery': 'Photo Gallery',
   'creator-analytics': 'Creator Analytics',
   email: 'Email',
-  'downloads-old': 'Downloads (Legacy)',
   edit: 'Edit',
   new: 'New',
   list: 'List',
@@ -141,7 +117,7 @@ function pathContentKeywords(pathname: string): string[] {
   return pathname
     .split('/')
     .filter(Boolean)
-    .filter((s) => !['mosc-redesign', 'mosc', 'mosc-old', 'admin'].includes(s))
+    .filter((s) => s !== 'admin')
     .filter((s) => !isDynamicSegment(s))
     .map((s) => humanizePathSegment(s));
 }
@@ -154,15 +130,10 @@ export function buildBrowserTabTitle(pathname: string | null | undefined): strin
 
   const segments = path.split('/').filter(Boolean);
   const isAdmin = segments[0] === 'admin';
-  const isMosc =
-    segments[0] === 'mosc' ||
-    segments[0] === 'mosc-redesign' ||
-    segments[0] === 'mosc-old';
 
   const labelParts: string[] = [];
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
-    if (seg === 'mosc-redesign' || seg === 'mosc' || seg === 'mosc-old') continue;
     if (seg === 'admin') continue;
     if (isDynamicSegment(seg)) {
       const prev = segments[i - 1];
@@ -189,9 +160,6 @@ export function buildBrowserTabTitle(pathname: string | null | undefined): strin
   if (isAdmin) {
     return `${pageLabel} | ${ADMIN_BRAND} | ${APP_BRAND}`;
   }
-  if (isMosc) {
-    return `${pageLabel} | ${MOSC_BRAND}`;
-  }
   return `${pageLabel} | ${APP_BRAND}`;
 }
 
@@ -204,10 +172,10 @@ export function titleReflectsPath(pathname: string, title: string): boolean {
     // Home /admin only
     if (pathname === '/' || pathname === '') return t.includes('home');
     if (pathname === '/admin' || pathname === '/admin/') return t.includes('admin');
-    // Section roots (/mosc, /mosc-redesign, /mosc-old) and dynamic-only paths have no
-    // content keywords. Compare against the full derived title so this check converges after
-    // one rewrite — returning false unconditionally kept shouldApplyPathDerivedTitle true
-    // forever, which made BrowserTabTitle's MutationObserver rewrite <title> in an infinite loop.
+    // Dynamic-only paths have no content keywords. Compare against the full derived title
+    // so this check converges after one rewrite — returning false unconditionally kept
+    // shouldApplyPathDerivedTitle true forever, which made BrowserTabTitle's MutationObserver
+    // rewrite <title> in an infinite loop.
     return t === buildBrowserTabTitle(pathname).toLowerCase();
   }
   // Require the most specific (last) path keyword so "Downloads" must appear for /downloads

@@ -1,9 +1,15 @@
 import { auth } from '@clerk/nextjs/server';
 import { notFound } from 'next/navigation';
 import { PollDetailsPage } from './PollDetailsPage';
-import { fetchEventPollServer, fetchEventPollOptionsServer } from '@/app/admin/polls/ApiServerActions';
+import {
+  fetchEventPollServer,
+  fetchEventPollBySlugServer,
+  fetchEventPollOptionsServer,
+} from '@/app/polls/ApiServerActions';
 import { fetchUserProfileServer } from '@/app/profile/ApiServerActions';
+import { isPollIdParam } from '@/lib/pollPath';
 import type { EventPollDTO, EventPollOptionDTO } from '@/types';
+import PollsPageBackground from '../PollsPageBackground';
 
 interface PollPageProps {
   params: {
@@ -14,9 +20,9 @@ interface PollPageProps {
 export default async function PollPage({ params }: PollPageProps) {
   // Await params if it's a promise (Next.js 15+)
   const resolvedParams = typeof params.then === 'function' ? await params : params;
-  
+
   const { userId } = await auth();
-  
+
   // Get user profile if logged in
   let userProfile = null;
   if (userId) {
@@ -27,24 +33,29 @@ export default async function PollPage({ params }: PollPageProps) {
     }
   }
 
-  // Fetch poll data
+  // Fetch poll data — support numeric id or slug (shareable name)
   let poll: EventPollDTO | null = null;
   let options: EventPollOptionDTO[] = [];
 
   try {
-    const pollId = parseInt(resolvedParams.id);
-    if (isNaN(pollId)) {
+    const param = decodeURIComponent(resolvedParams.id || '').trim();
+    if (!param) {
       notFound();
     }
 
-    poll = await fetchEventPollServer(pollId);
-    if (!poll) {
+    if (isPollIdParam(param)) {
+      poll = await fetchEventPollServer(parseInt(param, 10));
+    } else {
+      poll = await fetchEventPollBySlugServer(param);
+    }
+
+    if (!poll?.id) {
       notFound();
     }
 
     options = await fetchEventPollOptionsServer({
-      'pollId.equals': pollId,
-      'isActive.equals': true
+      'pollId.equals': poll.id,
+      'isActive.equals': true,
     });
   } catch (error) {
     console.error('Error fetching poll data:', error);
@@ -52,11 +63,14 @@ export default async function PollPage({ params }: PollPageProps) {
   }
 
   return (
-    <PollDetailsPage 
-      poll={poll} 
-      options={options} 
-      userId={userProfile?.id}
-    />
+    <>
+      <PollsPageBackground />
+      <PollDetailsPage
+        poll={poll}
+        options={options}
+        userId={userProfile?.id}
+      />
+    </>
   );
 }
 

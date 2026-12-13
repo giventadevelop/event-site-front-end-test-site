@@ -45,6 +45,8 @@ export interface UserProfileDTO {
   isEmailSubscriptionTokenUsed?: boolean;
   userStatus?: string; // varchar(50)
   userRole?: string;   // varchar(50)
+  /** Every role of the profile, primary first (user_profile_access_role). */
+  userRoles?: string[];
   reviewedByAdminAt?: string; // ISO date string (date)
   reviewedByAdminId?: number; // int8, references admin user id
   createdAt: string;
@@ -76,6 +78,8 @@ export interface EventDetailsDTO {
   caption?: string;
   /** Event description */
   description?: string;
+  /** Denormalized search blob, including text read from uploaded images */
+  searchText?: string;
   /** Event start date (YYYY-MM-DD) */
   startDate: string;
   /** Event end date (YYYY-MM-DD) */
@@ -323,6 +327,8 @@ export interface GalleryAlbumDTO {
   tenantId?: string;
   title: string;
   description?: string;
+  /** Denormalized search blob, including text read from the cover image */
+  searchText?: string;
   coverImageUrl?: string;
   isPublic?: boolean;
   displayOrder?: number;
@@ -494,6 +500,8 @@ export interface EventPollDTO {
   id?: number;
   tenantId?: string;
   title: string;
+  /** URL-friendly shareable name; preferred in `/polls/{slug}` share links when set. */
+  slug?: string | null;
   description?: string;
   isActive?: boolean;
   startDate: string;
@@ -757,7 +765,9 @@ export interface TenantSettingsDTO {
   showProfileMediaDownloadsSection?: boolean;
   showProfileContactSection?: boolean;
   showProfileProjectsSection?: boolean;
-  // Header menu visibility (null = app default: legacy items ON; news/downloads/links OFF)
+  showProfileServicesSection?: boolean;
+  showProfileFamilySection?: boolean;
+  // Header menu visibility (null = app default: legacy items ON; news/downloads/links/services/catalogs OFF)
   showHeaderHome?: boolean | null;
   showHeaderAbout?: boolean | null;
   showHeaderEvents?: boolean | null;
@@ -768,6 +778,11 @@ export interface TenantSettingsDTO {
   showHeaderNews?: boolean | null;
   showHeaderDownloads?: boolean | null;
   showHeaderLinks?: boolean | null;
+  showHeaderServices?: boolean | null;
+  showHeaderAchievements?: boolean | null;
+  showHeaderAffiliations?: boolean | null;
+  showHeaderProjects?: boolean | null;
+  showHeaderFamily?: boolean | null;
   // Gas station COO module (GAS_STATION site type)
   /** Master on/off for the gas station admin module for this tenant */
   enableGasStationModule?: boolean;
@@ -882,6 +897,8 @@ export interface FocusGroupDTO {
   name: string;
   slug: string;
   description?: string;
+  /** Denormalized search blob, including text read from the cover image */
+  searchText?: string;
   coverImageUrl?: string;
   isActive?: boolean;
   createdAt: string;
@@ -1167,6 +1184,8 @@ export interface EventSponsorsDTO {
   tenantId?: string;
   name: string;
   type: string;
+  /** Denormalized search blob, including text read from uploaded images */
+  searchText?: string;
   companyName?: string;
   tagline?: string;
   description?: string;
@@ -1228,7 +1247,6 @@ export interface EventProgramDirectorsDTO {
   updatedAt: string;
   event?: EventDetailsDTO;
 }
-
 
 /**
  * Timed event-day program item (Onam-style agenda). Overlapping times are allowed.
@@ -1815,6 +1833,7 @@ export type CompetitionDisciplineCode =
   | 'MUSIC'
   | 'SPORTS'
   | 'ART'
+  | 'PAINTING'
   | 'OTHER';
 export type CompetitionGroupMemberRole = 'CAPTAIN' | 'MEMBER';
 export type RegistrationActorMode = 'PARENT' | 'SELF' | 'TEAM_CAPTAIN';
@@ -1990,7 +2009,7 @@ export interface EventCompetitionContentBlockDTO {
 }
 
 /**
- * One admin YouTube URL per tenant for the MOSC redesign homepage player.
+ * One admin YouTube URL per tenant for the homepage live player.
  */
 export interface HomepageYoutubeOverrideDTO {
   id?: number | null;
@@ -2006,7 +2025,7 @@ export interface HomepageYoutubeOverrideDTO {
 }
 
 /**
- * One admin-entered YouTube video shown in the MOSC redesign gallery.
+ * One admin-entered YouTube video kept for older gallery entries.
  */
 export interface GalleryYoutubeVideoDTO {
   id?: number | null;

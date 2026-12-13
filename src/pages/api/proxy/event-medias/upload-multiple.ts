@@ -82,13 +82,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     console.error('❌ Proxy: Backend upload-multiple failed - HTTP status:', apiRes.status);
-    res.status(apiRes.status >= 400 ? apiRes.status : 500);
+
+    const lowerBody = (bodyText || '').toLowerCase();
+    const isFileTooLarge =
+      apiRes.status === 413 ||
+      lowerBody.includes('filetoolarge') ||
+      lowerBody.includes('maxuploadsizeexceeded') ||
+      lowerBody.includes('ut000054') ||
+      lowerBody.includes('maximum size') ||
+      /10485760/.test(bodyText || '');
+
+    const friendlyDetails = isFileTooLarge
+      ? 'File is too large for the server multipart limit (often 10MB per file on Undertow). Raise spring.servlet.multipart.max-file-size / undertow multipart max-file-size, then retry. Images target 20MB; videos need a higher limit.'
+      : bodyText || undefined;
+
+    res.status(isFileTooLarge ? 413 : apiRes.status >= 400 ? apiRes.status : 500);
     res.setHeader('Content-Type', 'application/json');
     res.json({
-      error: 'Upload failed',
-      status: apiRes.status,
-      message: `Upload operation failed with HTTP status ${apiRes.status}`,
-      details: bodyText || undefined,
+      error: isFileTooLarge ? 'File too large' : 'Upload failed',
+      status: isFileTooLarge ? 413 : apiRes.status,
+      message: isFileTooLarge
+        ? 'File exceeds the server upload size limit'
+        : `Upload operation failed with HTTP status ${apiRes.status}`,
+      details: friendlyDetails,
       success: false,
     });
   } catch (err) {

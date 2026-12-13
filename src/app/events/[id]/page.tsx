@@ -1,4 +1,6 @@
 "use client";
+import { eventPath } from '@adwiise/site-features/events';
+import { useResolvedEventId } from '@adwiise/site-features/events';
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
@@ -11,10 +13,18 @@ import { Camera, Video, Eye } from 'lucide-react';
 import styles from './GalleryThumbnails.module.css';
 import cardGridStyles from './CenteredCardGrid.module.css';
 import { SponsorCard } from '@/components/sponsors/SponsorCard';
-import { InstagramIcon } from '@/components/icons/InstagramIcon';
+import { SocialIconLink } from '@/components/social/SocialIconLink';
 import { isDonationBasedEvent, isTicketedFundraiserEvent } from '@/lib/donation/utils';
 import { resolveBuyTicketsTarget, resolveRegisterTarget } from '@/lib/eventcube/utils';
-import EventCardResultsPanel from '@/components/competitions/EventCardResultsPanel';
+import PageHeaderRibbonMedia from '@/components/PageHeaderRibbonMedia';
+import { ShareButton } from '@/components/ShareButton';
+import { CopyFieldButton } from '@/components/CopyFieldButton';
+import { EventAgenda } from '@adwiise/site-features/event-agenda';
+import { CompetitionCtaPair } from '@adwiise/site-features/event-competitions';
+import SiteFeaturesUI from '@/components/site-features/SiteFeaturesUI';
+import { loadEventAgendaAction } from '@/lib/site-features/eventAgendaActions';
+import '@adwiise/site-features/styles.css';
+import '@/styles/site-features-theme.css';
 
 // Helper function to get initials from a name
 function getInitials(name: string): string {
@@ -120,10 +130,9 @@ function createPlaceholderAvatar(name: string, size: number = 64): string {
 
 export default function EventDetailsPage() {
   const params = useParams();
-  const eventId = params?.id;
+  const eventId = useResolvedEventId(params?.id as string | string[] | undefined);
   const [event, setEvent] = useState<EventDetailsDTO | null>(null);
   const [media, setMedia] = useState<EventMediaDTO[]>([]);
-  const [agendaFlyer, setAgendaFlyer] = useState<EventMediaDTO | null>(null);
   const [featuredPerformers, setFeaturedPerformers] = useState<EventFeaturedPerformersDTO[]>([]);
   const [contacts, setContacts] = useState<EventContactsDTO[]>([]);
   const [programDirectors, setProgramDirectors] = useState<EventProgramDirectorsDTO[]>([]);
@@ -131,7 +140,6 @@ export default function EventDetailsPage() {
   const [sponsorBannerImages, setSponsorBannerImages] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [showSlideshow, setShowSlideshow] = useState(false);
-  const [showAgendaFlyerSlideshow, setShowAgendaFlyerSlideshow] = useState(false);
   const [slideshowInitialIndex, setSlideshowInitialIndex] = useState(0);
   // Track failed images for placeholder fallback
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
@@ -139,7 +147,6 @@ export default function EventDetailsPage() {
   const [eventFocusGroupIdFilter, setEventFocusGroupIdFilter] = useState<number | null>(null);
   const [eventFocusGroupOptions, setEventFocusGroupOptions] = useState<{ id: number; name: string }[]>([]);
   const [focusGroupNameByAssociationId, setFocusGroupNameByAssociationId] = useState<Record<number, string>>({});
-  const [resultsOpen, setResultsOpen] = useState(false);
 
   useEffect(() => {
     async function fetchEventDetails() {
@@ -148,7 +155,12 @@ export default function EventDetailsPage() {
       try {
         // Fetch event details
         const eventRes = await fetch(`/api/proxy/event-details/${eventId}`);
-        const eventData: EventDetailsDTO = await eventRes.json();
+        const eventData: EventDetailsDTO | null = eventRes.ok ? await eventRes.json().catch(() => null) : null;
+        if (!eventData || eventData.id == null) {
+          // Unknown id (or another tenant's event): show "Event not found." instead of an empty page.
+          setEvent(null);
+          return;
+        }
         setEvent(eventData);
 
         // Fetch event focus groups and focus group names for filter/labels
@@ -402,62 +414,48 @@ export default function EventDetailsPage() {
       const mediaRes = await fetch(`/api/proxy/event-medias?${params.toString()}`);
       const mediaData = await mediaRes.json();
       setMedia(Array.isArray(mediaData) ? mediaData : [mediaData]);
-
-      const flyerParams = new URLSearchParams({
-        'eventId.equals': eventId.toString(),
-        'isAgendaFlyer.equals': 'true',
-        'isPublic.equals': 'true',
-        size: '1',
-      });
-      const flyerRes = await fetch(`/api/proxy/event-medias?${flyerParams.toString()}`);
-      if (flyerRes.ok) {
-        const flyerData = await flyerRes.json();
-        const flyerList = Array.isArray(flyerData) ? flyerData : flyerData ? [flyerData] : [];
-        const first = flyerList[0] as EventMediaDTO | undefined;
-        setAgendaFlyer(first?.fileUrl || first?.preSignedUrl ? first : null);
-      } else {
-        setAgendaFlyer(null);
-      }
     }
     fetchMedia();
   }, [eventId, eventFocusGroupIdFilter]);
 
-  if (loading) return <div className="p-8 text-center">Loading event details...</div>;
-  if (!event) return <div className="p-8 text-center text-red-500">Event not found.</div>;
+  if (loading) {
+    return <div className="mh-event-detail-status">Loading event details…</div>;
+  }
+  if (!event) {
+    return <div className="mh-event-detail-status mh-event-detail-status--error">Event not found.</div>;
+  }
 
-  // Find hero image - Prioritize isHomePageHeroImage, then fallback to eventFlyer
+  // Media helpers for the event image and the bottom gallery.
   const isAgendaItemThumbnail = (m: EventMediaDTO) =>
     /\bagenda thumbnail\b/i.test(m.title || '');
-  const isWrongEventMediaPath = (m: EventMediaDTO) => {
-    const match = (m.fileUrl || '').match(/\/event-id\/(\d+)\//i);
-    return Boolean(match && eventId && String(match[1]) !== String(eventId));
-  };
+  const isCompetitionWinningWorkMedia = (m: EventMediaDTO) =>
+    /^winning work\b/i.test((m.title || '').trim());
   const galleryPriority = (m: EventMediaDTO) => {
+    // Event banners / heroes first, then other event media, then competition winning-work photos.
     if (m.isHomePageHeroImage || m.isActiveHeroImage) return 100;
     if (m.isFeaturedEventImage || m.isHeroImage) return 90;
     if (m.eventFlyer) return 80;
     if (m.isAgendaFlyer) return 70;
     if (m.isLiveEventImage) return 60;
-    return 0;
+    if (isCompetitionWinningWorkMedia(m)) return 10;
+    return 40;
   };
 
+  // Event's own image under the ribbon: home-page hero, then flyer, then any other event image. Never the agenda flyer.
   const heroImage = media.find((m) => m.isHomePageHeroImage && m.fileUrl && !m.isAgendaFlyer) ||
                     media.find((m) => m.eventFlyer && m.fileUrl && !m.isAgendaFlyer) ||
                     media.find((m) => m.fileUrl && !m.isAgendaFlyer && !isAgendaItemThumbnail(m));
-  // Use default hero image if no hero image found (same as events page)
-  const heroImageUrl = heroImage?.fileUrl || "/images/default_placeholder_hero_image.jpeg";
+  const heroImageUrl = heroImage?.fileUrl || null;
 
-  // Bottom gallery: include hero / cover / agenda flyer and other current event images.
-  // Exclude per-row agenda thumbnails and stale S3 paths from a different event-id.
-  const gallerySources = [...media];
-  if (agendaFlyer?.id && !gallerySources.some((m) => m.id === agendaFlyer.id)) {
-    gallerySources.push(agendaFlyer);
-  }
-  const gallery = gallerySources
+  // Bottom gallery: all public media linked to this event (eventId.equals), including
+  // reused S3 assets whose path still contains another /event-id/N/ folder.
+  // Banners/heroes sort first; competition winning-work photos follow.
+  // Agenda flyer is shown as its own full-width band above the gallery (not as a thumb).
+  const gallery = media
     .filter((m) =>
       Boolean(m.fileUrl || m.preSignedUrl) &&
+      !m.isAgendaFlyer &&
       !isAgendaItemThumbnail(m) &&
-      !isWrongEventMediaPath(m) &&
       m.isPublic !== false
     )
     .slice()
@@ -468,7 +466,6 @@ export default function EventDetailsPage() {
       const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
       return bTime - aTime;
     });
-  const agendaFlyerUrl = agendaFlyer?.fileUrl || agendaFlyer?.preSignedUrl || null;
 
   // Get preview images (first 12 media items for grid display)
   const previewMedia = gallery.slice(0, 12);
@@ -502,6 +499,17 @@ export default function EventDetailsPage() {
     if (ampm && ampm.toUpperCase() === 'PM' && h !== 12) h += 12;
     if (ampm && ampm.toUpperCase() === 'AM' && h === 12) h = 0;
     return `${year}${month}${day}T${String(h).padStart(2, '0')}${minute || '00'}00`;
+  }
+
+  // Short time zone name (EST/EDT, PST, ...) for the event's own zone on its own date.
+  function timeZoneAbbr(startDate?: string, timezone?: string): string {
+    const tz = timezone || 'America/New_York';
+    try {
+      const day = startDate ? new Date(`${String(startDate).slice(0, 10)}T12:00:00Z`) : new Date();
+      return formatInTimeZone(Number.isNaN(day.getTime()) ? new Date() : day, tz, 'zzz');
+    } catch {
+      return 'ET';
+    }
   }
 
   // Helper to format time with AM/PM
@@ -557,65 +565,51 @@ export default function EventDetailsPage() {
   };
 
   return (
-    <div>
-      {/* Hero Section - Full width, no side image */}
-      <section className="relative w-full bg-transparent" style={{ marginTop: '100px', paddingTop: '20px', paddingBottom: '20px' }}>
-        <div className="w-full relative">
-          {/* Main hero image container - Full image display with max height constraint */}
-          <div className="relative w-full flex items-center justify-center" style={{ maxWidth: '100%', minHeight: '200px' }}>
-            {/* Blurred background image for width fill - positioned behind main image */}
-            <div className="absolute inset-0 w-full h-full" style={{ zIndex: 0 }}>
-              <Image
-                src={heroImageUrl}
-                alt="Hero blurred background"
-                fill
-                className="object-cover w-full h-full blur-lg scale-105"
-                style={{
-                  filter: 'blur(24px) brightness(1.1)',
-                  objectPosition: 'center',
-                }}
-                aria-hidden="true"
-                priority
-              />
-            </div>
-
-            {/* Main hero image - Full image display with max height constraint */}
-            <div className="relative w-full flex items-center justify-center" style={{ zIndex: 1, maxWidth: '100%' }}>
-              <Image
-                src={heroImageUrl}
-                alt="Event Hero"
-                width={1920}
-                height={1900}
-                className="w-full h-auto"
-                style={{
-                  maxHeight: '1900px',
-                  maxWidth: '100%',
-                  objectFit: 'contain',
-                  objectPosition: 'center',
-                  display: 'block',
-                }}
-                priority
-              />
-            </div>
-
-            {/* Fade overlays for top and bottom borders */}
-            <div className="pointer-events-none absolute left-0 top-0 w-full h-16" style={{ background: 'linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 100%)', zIndex: 20 }} />
-            <div className="pointer-events-none absolute left-0 bottom-0 w-full h-16" style={{ background: 'linear-gradient(to top, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 100%)', zIndex: 20 }} />
+    <div className="mh-event-detail">
+      {/* Shared site ribbon, same as /events and the other inner pages. */}
+      <section className="mh-events-hero" aria-label="Event">
+        <PageHeaderRibbonMedia />
+        <div className="mh-events-hero-scrim" aria-hidden="true" />
+        <div className="mh-events-hero-content">
+          <div className="mh-events-hero-kicker">
+            <span className="mh-dot" aria-hidden="true" />
+            <span>KCNJ calendar</span>
           </div>
+          <p className="mh-events-hero-title">Event Details</p>
         </div>
       </section>
 
-      {/* Event Details - Styled like events page */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div
-          className={`${getRandomBackground(event.id!)} rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 overflow-hidden`}
-          style={{
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05)'
-          }}
-        >
+      {heroImageUrl && (
+        <section className="mh-event-detail-hero mh-event-detail-hero--below-ribbon" aria-label="Event flyer">
+          <div className="mh-event-detail-hero-bg" aria-hidden>
+            <Image
+              src={heroImageUrl}
+              alt=""
+              fill
+              className="object-cover"
+              style={{ filter: 'blur(28px) brightness(0.85)', transform: 'scale(1.08)' }}
+              priority
+            />
+          </div>
+          <div className="mh-event-detail-hero-scrim" aria-hidden />
+          <figure className="mh-event-detail-hero-figure">
+            <Image
+              src={heroImageUrl}
+              alt={event.title || 'Event flyer'}
+              width={1920}
+              height={1200}
+              className="mh-event-detail-hero-img"
+              sizes="100vw"
+              priority
+            />
+          </figure>
+        </section>
+      )}
+
+      <div className="mh-event-detail-body">
+        <div className="mh-event-detail-panel">
           <div className="flex flex-col h-full">
-            {/* Content Section - Styled like events page */}
-            <div className="p-6 border-t border-white/20 relative">
+            <div className="mh-event-detail-panel-inner relative">
               {/* Action Buttons - Register Here and Buy Tickets - Top Right Corner */}
               {(() => {
                 if (!event.startDate) return null;
@@ -645,199 +639,154 @@ export default function EventDetailsPage() {
                 const showCompetitionLinks = event.isCompetitionEvent === true;
                 const showResultsButton = event.isCompetitionEvent === true && isPast;
 
-                // Don't render if no buttons should be shown
-                if (
-                  !showRegisterButton &&
-                  !buyTicketsTarget &&
-                  !showDonationButton &&
-                  !showCompetitionLinks &&
-                  !showResultsButton
-                )
-                  return null;
+                // Don't render top-right stack if only competition CTAs (those render centered below)
+                if (!showRegisterButton && !buyTicketsTarget && !showDonationButton) return null;
 
                 return (
-                  <div className="absolute top-4 right-4 lg:top-6 lg:right-6 z-10 flex flex-col gap-2">
-                    {/* Register Here Button - Show if registration is required */}
+                  <div className="mh-event-detail-cta-stack absolute top-4 right-4 lg:top-6 lg:right-6 z-10 flex flex-col gap-2">
                     {showRegisterButton && registerTarget && (
                       <Link
                         href={registerTarget.href}
-                        className="flex-shrink-0 h-14 rounded-xl bg-blue-100 hover:bg-blue-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
+                        className="mh-btn mh-btn-register mh-event-detail-cta"
                         title="Register Here"
                         aria-label="Register Here"
                         {...(registerTarget.kind === 'external'
                           ? { target: '_blank', rel: 'noopener noreferrer' }
                           : {})}
                       >
-                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-200 flex items-center justify-center">
-                          <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                          </svg>
-                        </div>
-                        <span className="font-semibold text-blue-700">Register Here</span>
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        </svg>
+                        Register
                       </Link>
                     )}
 
-                    {buyTicketsTarget && (() => {
-                      const useFundraiserImage =
-                        isTicketedFundraiserEvent(event) &&
-                        buyTicketsTarget.kind === 'internal' &&
-                        buyTicketsTarget.href.includes('givebutter');
-                      return (
-                    <Link
-                      href={buyTicketsTarget.href}
-                      className={`transition-transform hover:scale-105 ${isPast ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      title="Buy Tickets"
-                      aria-label="Buy Tickets"
-                      {...(buyTicketsTarget.kind === 'external'
-                        ? { target: '_blank', rel: 'noopener noreferrer' }
-                        : {})}
-                    >
-                      <img
-                        alt="Buy Tickets"
-                        className="object-contain w-[150px] h-[52px] sm:w-[200px] sm:h-[70px]"
-                        src={
-                          useFundraiserImage
-                            ? '/images/buy_tickets_click_here_fundraiser.png'
-                            : '/images/buy_tickets_click_here_red.webp'
-                        }
-                      />
-                    </Link>
-                      );
-                    })()}
+                    {buyTicketsTarget && (
+                      <Link
+                        href={buyTicketsTarget.href}
+                        className={`mh-btn mh-btn-tickets mh-event-detail-cta ${isPast ? 'opacity-50 pointer-events-none' : ''}`}
+                        title="Buy Tickets"
+                        aria-label="Buy Tickets"
+                        {...(buyTicketsTarget.kind === 'external'
+                          ? { target: '_blank', rel: 'noopener noreferrer' }
+                          : {})}
+                      >
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                        </svg>
+                        Buy Tickets
+                      </Link>
+                    )}
 
-                    {/* Make a Donation Button - Show for donation-based events (not ticketed fundraiser) */}
                     {showDonationButton && (
                       <Link
                         href={`/events/${event.id}/donation`}
-                        className="flex-shrink-0 h-14 rounded-xl bg-teal-100 hover:bg-teal-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
+                        className="mh-btn mh-btn-donate mh-event-detail-cta"
                         title="Make a Donation"
                         aria-label="Make a Donation"
                       >
-                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-teal-200 flex items-center justify-center">
-                          <svg className="w-6 h-6 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                        </div>
-                        <span className="font-semibold text-teal-700">Make a Donation</span>
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                        Make a Donation
                       </Link>
-                    )}
-
-                    {showCompetitionLinks && (
-                      <Link
-                        href={`/events/${event.id}/competitions`}
-                        className="flex-shrink-0 h-14 rounded-xl bg-rose-100 hover:bg-rose-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
-                        title="Competitions"
-                        aria-label="Competitions"
-                      >
-                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-rose-200 flex items-center justify-center">
-                          <svg className="w-6 h-6 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                          </svg>
-                        </div>
-                        <span className="font-semibold text-rose-700">Competitions</span>
-                      </Link>
-                    )}
-
-                    {showResultsButton && (
-                      <button
-                        type="button"
-                        className="flex-shrink-0 h-14 rounded-xl bg-amber-100 hover:bg-amber-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
-                        title={resultsOpen ? 'Hide Result' : 'Show Result'}
-                        aria-label={resultsOpen ? 'Hide Result' : 'Show Result'}
-                        aria-expanded={resultsOpen}
-                        aria-controls={`event-results-${event.id}`}
-                        onClick={() => setResultsOpen((open) => !open)}
-                      >
-                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-amber-200 flex items-center justify-center">
-                          <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zm-2 4h14" />
-                          </svg>
-                        </div>
-                        <span className="font-semibold text-amber-700">{resultsOpen ? 'Hide Result' : 'Result'}</span>
-                      </button>
                     )}
                   </div>
                 );
               })()}
 
-              {/* Title */}
-              <h1 className="text-2xl font-bold text-gray-800 mb-3 sm:pr-48 lg:pr-56">
+              <h1 className="mh-event-detail-title sm:pr-48 lg:pr-56">
                 {event.title}
               </h1>
 
-              {/* Caption */}
               {event.caption && (
-                <p className="text-gray-600 text-lg mb-4 sm:pr-48 lg:pr-56">
+                <p className="mh-event-detail-caption sm:pr-48 lg:pr-56">
                   {event.caption}
                 </p>
               )}
 
-              {resultsOpen && event.id && (
-                <div className="mt-6 mb-4">
-                  <EventCardResultsPanel eventId={event.id} eventTitle={event.title} />
-                </div>
+              {event.isCompetitionEvent === true && event.id != null && (
+                <CompetitionCtaPair
+                  eventId={event.id}
+                  showCompetitions
+                  showResults={(() => {
+                    const today = new Date();
+                    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                    const eventDateStr = event.startDate ? event.startDate.split('T')[0] : null;
+                    return !!eventDateStr && eventDateStr < todayStr;
+                  })()}
+                />
               )}
 
               {/* Event Details - Centered flexbox layout */}
-              <div className="flex flex-wrap justify-center gap-3 mb-6 lg:max-w-4xl lg:mx-auto">
-                <div className="flex items-center gap-3 text-gray-700 w-full sm:w-auto sm:min-w-[280px]">
-                  <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                    <svg className="w-10 h-10 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mh-event-detail-meta flex flex-wrap justify-center gap-3 mb-6">
+                <div className="mh-event-detail-meta-item">
+                  <div className="mh-event-detail-meta-icon mh-event-detail-meta-icon--date" aria-hidden="true">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                   </div>
-                  <span className="text-lg font-semibold">
+                  <span>
                     {formatDate(event.startDate || '', event.timezone || 'America/New_York')}
                   </span>
                 </div>
                 {event.startTime && event.endTime && (
-                  <div className="flex items-center gap-3 text-gray-700 w-full sm:w-auto sm:min-w-[280px]">
-                    <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-green-100 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                      <svg className="w-10 h-10 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="mh-event-detail-meta-item">
+                    <div className="mh-event-detail-meta-icon mh-event-detail-meta-icon--time" aria-hidden="true">
+                      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                     </div>
-                    <span className="text-lg font-semibold">
-                      {formatTime(event.startTime)} - {formatTime(event.endTime)} (EDT)
+                    <span>
+                      {formatTime(event.startTime)} - {formatTime(event.endTime)} ({timeZoneAbbr(event.startDate, event.timezone)})
                     </span>
                   </div>
                 )}
                 {event.location && (
-                  <div className="flex items-center gap-3 text-gray-700 w-full sm:w-auto sm:min-w-[280px]">
-                    <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-purple-100 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                      <svg className="w-10 h-10 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="mh-event-detail-meta-item">
+                    <div className="mh-event-detail-meta-icon mh-event-detail-meta-icon--location" aria-hidden="true">
+                      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                       </svg>
                     </div>
-                    <span className="text-lg font-semibold">
-                      {event.location}
-                    </span>
-                    {/* Copy and Navigate Icons */}
-                    <div className="flex gap-1 ml-2">
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(event.location || '');
-                          alert('Address copied to clipboard!');
-                        }}
-                        className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-100 hover:bg-blue-200 flex items-center justify-center transition-colors group-hover:scale-110 transition-transform duration-300"
-                        title="Copy Address"
-                      >
-                        <svg className="w-6 h-6 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                      </button>
+                    <span>{event.location}</span>
+                    <div className="mh-event-card-loc-tools">
+                      <CopyFieldButton
+                        value={event.location || ''}
+                        label="address"
+                        className="mh-event-icon-btn mh-event-icon-btn--copy"
+                      />
                       <a
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location || '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-shrink-0 w-10 h-10 rounded-lg bg-green-100 hover:bg-green-200 flex items-center justify-center transition-colors group-hover:scale-110 transition-transform duration-300"
+                        className="mh-event-icon-btn mh-event-icon-btn--maps"
                         title="Open in Google Maps"
+                        aria-label="Open location in Google Maps"
                       >
-                        <svg className="w-6 h-6 text-green-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                         </svg>
                       </a>
+                      {event.id != null && (
+                        <ShareButton
+                          url={eventPath(event)}
+                          title={event.title || 'Event'}
+                          text={event.title || 'Event'}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+                {!event.location && event.id != null && (
+                  <div className="mh-event-detail-meta-item">
+                    <div className="mh-event-card-loc-tools">
+                      <ShareButton
+                        url={eventPath(event)}
+                        title={event.title || 'Event'}
+                        text={event.title || 'Event'}
+                      />
                     </div>
                   </div>
                 )}
@@ -845,7 +794,7 @@ export default function EventDetailsPage() {
 
               {/* Description */}
               {event.description && (
-                <div className="mb-10 lg:max-w-4xl lg:mx-auto px-3">
+                <div className="mb-10">
                   <div className="relative rounded-3xl border border-white/70 bg-gradient-to-br from-sky-100 via-white to-sky-50 shadow-[0_22px_45px_-25px_rgba(15,23,42,0.35)] px-8 sm:px-12 py-10 text-center">
                     <div className="absolute inset-0 rounded-3xl pointer-events-none" style={{
                       background: 'linear-gradient(135deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.1) 40%, rgba(135,206,250,0.15) 100%)'
@@ -881,7 +830,7 @@ export default function EventDetailsPage() {
 
               {/* Directions to Venue */}
               {event.directionsToVenue && event.directionsToVenue.trim().length > 0 && (
-                <div className="mb-10 lg:max-w-4xl lg:mx-auto px-3">
+                <div className="mb-10">
                   <div className="relative rounded-3xl border border-white/70 bg-gradient-to-br from-emerald-50 via-white to-emerald-100 shadow-[0_22px_45px_-25px_rgba(15,23,42,0.35)] px-8 sm:px-12 py-10 text-center">
                     <div className="absolute inset-0 rounded-3xl pointer-events-none" style={{
                       background: 'linear-gradient(135deg, rgba(255,255,255,0.7) 0%, rgba(214,247,234,0.25) 45%, rgba(58,162,125,0.2) 100%)'
@@ -920,6 +869,9 @@ export default function EventDetailsPage() {
                 </div>
               )}
 
+              {/* Event Day Agenda: @adwiise/site-features/event-agenda */}
+              <SiteFeaturesUI><EventAgenda parts="program" eventId={Number(eventId)} eventStartDate={event.startDate} load={loadEventAgendaAction} /></SiteFeaturesUI>
+
               {/* Contact Information Section */}
               {contacts.length > 0 && (
                 <div className="mb-6">
@@ -957,11 +909,14 @@ export default function EventDetailsPage() {
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 5a2 2 0 0 1 2-2h1.11a2 2 0 0 1 1.94 1.515l.72 2.878a2 2 0 0 1-.43 1.807l-.97 1.09a16 16 0 0 0 6.069 6.069l1.09-.97a2 2 0 0 1 1.807-.43l2.878.72A2 2 0 0 1 21 18.89V20a2 2 0 0 1-2 2h-.75C11.44 22 5 15.56 5 7.75V7a2 2 0 0 1 2-2h.25" />
                                   </svg>
                                 </div>
-                                <div>
+                                <div className="min-w-0 flex-1">
                                   <p className="text-xs uppercase tracking-wide text-gray-500 font-semibold">Phone</p>
-                                  <a href={`tel:${contact.phone}`} className="text-base font-semibold text-emerald-700 hover:text-emerald-900 transition-colors duration-200">
-                                    {contact.phone}
-                                  </a>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <a href={`tel:${contact.phone}`} className="text-base font-semibold text-emerald-700 hover:text-emerald-900 transition-colors duration-200">
+                                      {contact.phone}
+                                    </a>
+                                    <CopyFieldButton value={contact.phone} label="phone number" />
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -972,11 +927,14 @@ export default function EventDetailsPage() {
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 4.26a2 2 0 0 0 1.98 0L21 8m-2 8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8" />
                                   </svg>
                                 </div>
-                                <div>
+                                <div className="min-w-0 flex-1">
                                   <p className="text-xs uppercase tracking-wide text-gray-500 font-semibold">Email</p>
-                                  <a href={`mailto:${contact.email}`} className="text-base font-semibold text-sky-700 hover:text-sky-900 transition-colors duration-200">
-                                    {contact.email}
-                                  </a>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <a href={`mailto:${contact.email}`} className="text-base font-semibold text-sky-700 hover:text-sky-900 transition-colors duration-200 break-all">
+                                      {contact.email}
+                                    </a>
+                                    <CopyFieldButton value={contact.email} label="email address" />
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -1077,95 +1035,27 @@ export default function EventDetailsPage() {
                             )}
                             {/* Social Links - only show icons when URL is non-null and non-empty */}
                             {(performer.websiteUrl?.trim() || performer.facebookUrl?.trim() || performer.instagramUrl?.trim() || performer.twitterUrl?.trim() || performer.linkedinUrl?.trim() || performer.youtubeUrl?.trim() || performer.tiktokUrl?.trim()) && (
-                              <div className="flex gap-2 pt-4 mt-auto border-t border-white/50">
+                              <div className="mh-social-icon-row flex gap-2 pt-4 mt-auto border-t border-white/50">
                                 {performer.websiteUrl?.trim() && (
-                                  <a
-                                    href={performer.websiteUrl!.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-teal-700 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="Website"
-                                  >
-                                    <svg className="w-5 h-5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9-9a9 9 0 00-9-9m0 18a9 9 0 009-9M12 3a9 9 0 00-9 9" />
-                                    </svg>
-                                  </a>
+                                  <SocialIconLink platform="website" href={performer.websiteUrl.trim()} />
                                 )}
                                 {performer.facebookUrl?.trim() && (
-                                  <a
-                                    href={performer.facebookUrl.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-blue-700 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="Facebook"
-                                  >
-                                    <svg className="w-5 h-5 text-blue-700" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-                                    </svg>
-                                  </a>
+                                  <SocialIconLink platform="facebook" href={performer.facebookUrl.trim()} />
                                 )}
                                 {performer.instagramUrl?.trim() && (
-                                  <a
-                                    href={performer.instagramUrl.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-pink-600 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="Instagram"
-                                  >
-                                    <InstagramIcon className="w-5 h-5 text-pink-700" />
-                                  </a>
+                                  <SocialIconLink platform="instagram" href={performer.instagramUrl.trim()} />
                                 )}
                                 {performer.youtubeUrl?.trim() && (
-                                  <a
-                                    href={performer.youtubeUrl.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-red-600 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="YouTube"
-                                  >
-                                    <svg className="w-5 h-5 text-red-700" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-                                    </svg>
-                                  </a>
+                                  <SocialIconLink platform="youtube" href={performer.youtubeUrl.trim()} />
                                 )}
                                 {performer.twitterUrl?.trim() && (
-                                  <a
-                                    href={performer.twitterUrl.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-sky-600 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="X (Twitter)"
-                                  >
-                                    <svg className="w-5 h-5 text-sky-700" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                                    </svg>
-                                  </a>
+                                  <SocialIconLink platform="twitter" href={performer.twitterUrl.trim()} />
                                 )}
                                 {performer.linkedinUrl?.trim() && (
-                                  <a
-                                    href={performer.linkedinUrl.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-blue-700 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="LinkedIn"
-                                  >
-                                    <svg className="w-5 h-5 text-blue-700" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.047-1.852-3.047-1.853 0-2.136 1.445-2.136 2.939v5.677H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
-                                    </svg>
-                                  </a>
+                                  <SocialIconLink platform="linkedin" href={performer.linkedinUrl.trim()} />
                                 )}
                                 {performer.tiktokUrl?.trim() && (
-                                  <a
-                                    href={performer.tiktokUrl.trim()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/70 text-gray-800 flex items-center justify-center transition-all duration-200 hover:bg-white"
-                                    title="TikTok"
-                                  >
-                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
-                                    </svg>
-                                  </a>
+                                  <SocialIconLink platform="tiktok" href={performer.tiktokUrl.trim()} />
                                 )}
                               </div>
                             )}
@@ -1174,70 +1064,6 @@ export default function EventDetailsPage() {
                       </div>
                       );
                     })}
-                  </div>
-                </div>
-              )}
-
-              {/* Agenda Flyer — one event-level schedule image */}
-              {agendaFlyer && agendaFlyerUrl && (
-                <div className="mb-10">
-                  <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-3">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-sky-100 flex items-center justify-center">
-                      <svg className="w-8 h-8 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    Agenda Flyer
-                  </h2>
-                  <div className="group relative overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white shadow-lg hover:shadow-xl transition-all duration-300 flex flex-col sm:flex-row sm:items-center gap-4 p-4">
-                    <div className="relative flex-shrink-0 w-full sm:w-40 h-40 rounded-xl overflow-hidden bg-white border border-sky-100">
-                      <Image
-                        src={agendaFlyerUrl}
-                        alt={agendaFlyer.title || 'Agenda Flyer'}
-                        fill
-                        className="object-contain"
-                        sizes="160px"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-heading text-lg font-semibold text-gray-900">
-                        {agendaFlyer.title || 'Agenda Flyer'}
-                      </h3>
-                      <p className="text-sm text-gray-700 mt-1">
-                        View or download the full-day event schedule.
-                      </p>
-                      <div className="mt-4 flex flex-wrap gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setShowAgendaFlyerSlideshow(true)}
-                          className="flex-shrink-0 h-14 rounded-xl bg-sky-100 hover:bg-sky-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
-                          title="View Agenda Flyer"
-                          aria-label="View Agenda Flyer"
-                        >
-                          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-sky-200 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                          </div>
-                          <span className="font-semibold text-sky-700">View</span>
-                        </button>
-                        <a
-                          href={agendaFlyerUrl}
-                          download={agendaFlyer.title || 'agenda-flyer'}
-                          className="flex-shrink-0 h-14 rounded-xl bg-teal-100 hover:bg-teal-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
-                          title="Download Agenda Flyer"
-                          aria-label="Download Agenda Flyer"
-                        >
-                          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-teal-200 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                          </div>
-                          <span className="font-semibold text-teal-700">Download</span>
-                        </a>
-                      </div>
-                    </div>
                   </div>
                 </div>
               )}
@@ -1323,95 +1149,72 @@ export default function EventDetailsPage() {
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-4 mb-6">
-                {/* Calendar Link - Only for upcoming events */}
+              {/* Action Buttons — same solid mh-btn palette as /events and /gallery */}
+              <div className="mh-event-detail-actions flex flex-wrap gap-3 mb-6">
                 {isUpcoming && calendarLink && (
                   <a
                     href={calendarLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-shrink-0 h-14 rounded-xl bg-orange-100 hover:bg-orange-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
+                    className="mh-btn mh-btn-calendar mh-event-detail-cta"
                     title="Add to Calendar"
                     aria-label="Add to Calendar"
                   >
-                    <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-orange-200 flex items-center justify-center">
-                      <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <span className="font-semibold text-orange-700">Add to Calendar</span>
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    Add to Calendar
                   </a>
                 )}
 
-                {/* Buy Tickets / Fundraiser Image - Same link (givebutter-checkout) for fundraiser events */}
                 {(() => {
                   if (!event.startDate) return null;
 
-                  // Get today's date in YYYY-MM-DD format using local timezone
                   const today = new Date();
                   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-
-                  // Compare dates as strings to avoid timezone parsing issues
                   const eventDateStr = event.startDate ? event.startDate.split('T')[0] : null;
-
                   if (!eventDateStr) return null;
 
-                  // Check if event date is today or in the future
-                  const isToday = eventDateStr === todayStr;
-                  const isFuture = eventDateStr > todayStr;
-                  const isUpcomingLocal = isToday || isFuture;
-
-                  const buyTicketsTarget = isUpcomingLocal ? resolveBuyTicketsTarget(event, { internalPath: 'tickets' }) : null;
+                  const isUpcomingLocal = eventDateStr === todayStr || eventDateStr > todayStr;
+                  const buyTicketsTarget = isUpcomingLocal
+                    ? resolveBuyTicketsTarget(event, { internalPath: 'tickets' })
+                    : null;
                   const showDonationButton = isDonationBasedEvent(event) && isUpcomingLocal && !isTicketedFundraiserEvent(event);
 
                   if (!buyTicketsTarget && !showDonationButton) return null;
 
                   return (
-                    <div className="flex flex-col gap-2">
-                      {buyTicketsTarget && (() => {
-                        const useFundraiserImage =
-                          isTicketedFundraiserEvent(event) &&
-                          buyTicketsTarget.kind === 'internal' &&
-                          buyTicketsTarget.href.includes('givebutter');
-                        return (
+                    <>
+                      {buyTicketsTarget && (
                         <Link
                           href={buyTicketsTarget.href}
-                          className="transition-transform hover:scale-105"
+                          className="mh-btn mh-btn-tickets mh-event-detail-cta"
                           title="Buy Tickets"
                           aria-label="Buy Tickets"
                           {...(buyTicketsTarget.kind === 'external'
                             ? { target: '_blank', rel: 'noopener noreferrer' }
                             : {})}
                         >
-                          <img
-                            alt="Buy Tickets"
-                            className="object-contain w-[150px] h-[52px] sm:w-[200px] sm:h-[70px]"
-                            src={
-                              useFundraiserImage
-                                ? '/images/buy_tickets_click_here_fundraiser.png'
-                                : '/images/buy_tickets_click_here_red.webp'
-                            }
-                          />
+                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                          </svg>
+                          Buy Tickets
                         </Link>
-                        );
-                      })()}
+                      )}
                       {showDonationButton && (
                         <Link
                           href={`/events/${event.id}/donation`}
-                          className="flex-shrink-0 h-14 rounded-xl bg-teal-100 hover:bg-teal-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
+                          className="mh-btn mh-btn-donate mh-event-detail-cta"
                           title="Make a Donation"
                           aria-label="Make a Donation"
                         >
-                          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-teal-200 flex items-center justify-center">
-                            <svg className="w-6 h-6 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                          </div>
-                          <span className="font-semibold text-teal-700">Make a Donation</span>
+                          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                          </svg>
+                          Make a Donation
                         </Link>
                       )}
-                    </div>
+                    </>
                   );
                 })()}
               </div>
@@ -1488,6 +1291,9 @@ export default function EventDetailsPage() {
             </div>
           );
         })()}
+        {/* Agenda flyer banner above the gallery: @adwiise/site-features/event-agenda */}
+        <SiteFeaturesUI><EventAgenda parts="flyer" flyerLayout="banner" eventId={Number(eventId)} load={loadEventAgendaAction} /></SiteFeaturesUI>
+
         {/* Gallery Section - Styled like gallery page */}
         {gallery.length > 0 && (
           <div className="mb-12 mt-12">
@@ -1606,27 +1412,12 @@ export default function EventDetailsPage() {
             initialIndex={slideshowInitialIndex}
           />
         )}
-        {showAgendaFlyerSlideshow && event && agendaFlyer && (
-          <EventMediaSlideshow
-            event={event}
-            media={[agendaFlyer]}
-            onClose={() => setShowAgendaFlyerSlideshow(false)}
-            initialIndex={0}
-          />
-        )}
-        <div className="mt-8 text-center">
-          <Link
-            href="/events"
-            className="inline-flex flex-shrink-0 h-14 rounded-xl bg-indigo-100 hover:bg-indigo-200 flex items-center justify-center gap-3 transition-all duration-300 hover:scale-105 px-6"
-            title="View All Events"
-            aria-label="View All Events"
-          >
-            <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-indigo-200 flex items-center justify-center">
-              <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </div>
-            <span className="font-semibold text-indigo-700">View All Events</span>
+        <div className="mh-event-detail-back">
+          <Link href="/events" className="mh-btn mh-btn-details mh-event-detail-cta" title="View All Events" aria-label="View All Events">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
+            View all events
           </Link>
         </div>
       </div>

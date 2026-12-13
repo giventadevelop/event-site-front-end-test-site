@@ -12,12 +12,11 @@ export interface DefaultHeroSlide {
 }
 
 /**
- * Platform emergency homepage hero. Tenants replace this file in `public/`;
- * do not hardcode a different path in hero components.
- * Path: `/images/hero_section/hero_images/fallback/default-hero.webp`
+ * Platform emergency homepage hero when no event/tenant hero slides resolve.
+ * KCNJ: brand collage under `public/images/KCNJ/`.
  */
 export const BUNDLED_EMERGENCY_HERO_IMAGE =
-  '/images/hero_section/hero_images/fallback/default-hero.webp';
+  '/images/KCNJ/default_hero_image.png';
 
 export const DEFAULT_HERO_DISPLAY_MODES: DefaultHeroDisplayMode[] = [
   'slideshow',

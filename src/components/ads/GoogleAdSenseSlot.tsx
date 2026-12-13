@@ -1,16 +1,14 @@
 'use client';
 
-import Script from 'next/script';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AdsenseRegionId } from '@/lib/adsense/parseAdsensePlacements';
+import { ADSENSE_CONSENT_EVENT, readAdsenseConsent } from '@/lib/adsense/adsenseConsent';
 
 declare global {
   interface Window {
     adsbygoogle?: Record<string, unknown>[];
   }
 }
-
-const loadedPublisherScripts = new Set<string>();
 
 interface GoogleAdSenseSlotProps {
   publisherId: string;
@@ -30,10 +28,17 @@ export default function GoogleAdSenseSlot({
   minHeight = 90,
 }: GoogleAdSenseSlotProps) {
   const pushedRef = useRef(false);
-  const shouldLoadScript = !loadedPublisherScripts.has(publisherId);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   useEffect(() => {
-    if (pushedRef.current || !publisherId || !slotId) {
+    const sync = () => setConsentAccepted(readAdsenseConsent() === 'accepted');
+    sync();
+    window.addEventListener(ADSENSE_CONSENT_EVENT, sync);
+    return () => window.removeEventListener(ADSENSE_CONSENT_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    if (!consentAccepted || pushedRef.current || !publisherId || !slotId) {
       return;
     }
     try {
@@ -42,14 +47,10 @@ export default function GoogleAdSenseSlot({
     } catch (error) {
       console.warn('[GoogleAdSenseSlot] Failed to initialize ad region:', region, error);
     }
-  }, [publisherId, slotId, region]);
+  }, [consentAccepted, publisherId, slotId, region]);
 
-  if (!publisherId?.trim() || !slotId?.trim()) {
+  if (!consentAccepted || !publisherId?.trim() || !slotId?.trim()) {
     return null;
-  }
-
-  if (shouldLoadScript) {
-    loadedPublisherScripts.add(publisherId);
   }
 
   return (
@@ -59,15 +60,6 @@ export default function GoogleAdSenseSlot({
       style={{ minHeight }}
       aria-hidden="true"
     >
-      {shouldLoadScript && (
-        <Script
-          id={`adsense-script-${publisherId.replace(/[^a-zA-Z0-9-]/g, '-')}`}
-          strategy="afterInteractive"
-          async
-          crossOrigin="anonymous"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(publisherId)}`}
-        />
-      )}
       <ins
         className="adsbygoogle"
         style={{ display: 'block' }}

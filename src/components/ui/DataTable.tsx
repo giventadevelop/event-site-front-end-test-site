@@ -4,7 +4,7 @@ import React from 'react';
 import {
   AdminHoverTooltipPortal,
   useAdminHoverTooltip,
-} from '@/components/admin/AdminHoverTooltip';
+} from '@/components/ui/AdminHoverTooltip';
 
 export interface Column<T> {
   key: keyof T | string;
@@ -27,6 +27,8 @@ export interface DataTableProps<T> {
   getViewHref?: (item: T) => string;
   /** When provided, Edit action is rendered as a link so right-click shows "Open link in new tab" */
   getEditHref?: (item: T) => string;
+  /** Resolve a stable row key (defaults to item.id). Required when items lack unique ids. */
+  getRowKey?: (item: T, index: number) => string;
   sortKey?: string;
   sortDirection?: 'asc' | 'desc';
   emptyMessage?: string;
@@ -49,6 +51,7 @@ export default function DataTable<T extends Record<string, any>>({
   onView,
   getViewHref,
   getEditHref,
+  getRowKey,
   sortKey,
   sortDirection,
   emptyMessage = 'No data available',
@@ -71,7 +74,11 @@ export default function DataTable<T extends Record<string, any>>({
   } = useAdminHoverTooltip<T>();
 
   const renderActionButtons = (item: T) => (
-    <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="flex flex-wrap gap-2"
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
       {hasView && (getViewHref ? (
         <a
           href={getViewHref(item)}
@@ -303,15 +310,21 @@ export default function DataTable<T extends Record<string, any>>({
                   </td>
                 </tr>
               ) : (
-                data.map((item, index) => (
+                data.map((item, index) => {
+                  const rowKey = getRowKey
+                    ? getRowKey(item, index)
+                    : item.id != null
+                      ? String(item.id)
+                      : `row-${index}`;
+
+                  return (
                   <tr
-                    key={index}
-                    className={`hover:bg-gray-50 ${hasView ? 'cursor-pointer' : ''}`}
-                    onClick={() => hasView && (getViewHref ? window.open(getViewHref(item), '_blank', 'noopener,noreferrer') : onView?.(item))}
+                    key={rowKey}
+                    className="relative hover:z-20 hover:bg-gray-50"
                   >
                     {columns.map((column, colIndex) => (
                       <td
-                        key={String(column.key)}
+                        key={`${rowKey}-${String(column.key)}`}
                         className={`px-6 py-4 text-sm text-gray-900 ${colIndex === 0 && getTooltipEntries ? '' : 'whitespace-nowrap'} ${column.className || ''}`}
                         onMouseEnter={
                           colIndex === 0 && getTooltipEntries
@@ -333,12 +346,17 @@ export default function DataTable<T extends Record<string, any>>({
                       </td>
                     ))}
                     {showSeparateActionsColumn && (
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <td
+                        className="px-6 py-4 whitespace-nowrap text-sm font-medium"
+                        onClick={(e) => e.stopPropagation()}
+                        onMouseDown={(e) => e.stopPropagation()}
+                      >
                         {renderActionButtons(item)}
                       </td>
                     )}
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

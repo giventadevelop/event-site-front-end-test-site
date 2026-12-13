@@ -135,6 +135,9 @@ export async function sendManualPaymentConfirmationEmailServer(
         headers: {
           'Content-Type': 'application/json',
         },
+        // Explicit empty JSON so Content-Length is 0/2 and the proxy does not
+        // wait on a raw-body stream that never emits (bodyParser already ran).
+        body: JSON.stringify({}),
         cache: 'no-store',
       }
     );

@@ -237,6 +237,74 @@ export function formatErrorForDisplay(error: any): string {
   return message;
 }
 
+function extractErrorText(error: unknown): string {
+  if (error == null) return '';
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message || '';
+  if (typeof error === 'object') {
+    const o = error as Record<string, unknown>;
+    if (typeof o.message === 'string') return o.message;
+    if (typeof o.detail === 'string') return o.detail;
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return String(error);
+    }
+  }
+  return String(error);
+}
+
+function looksLikeTechnicalBackendError(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes('could not execute batch') ||
+    lower.includes('error.http.') ||
+    lower.includes('violates not-null constraint') ||
+    lower.includes('violates foreign key') ||
+    lower.includes('sql statement') ||
+    lower.includes('batch entry') ||
+    lower.includes('operator(pg_catalog') ||
+    lower.includes('jhipster.tech') ||
+    lower.includes('psqlexception') ||
+    (text.includes('{') && (lower.includes('"detail"') || lower.includes('"type"')))
+  );
+}
+
+/**
+ * Admin event mutate dialogs must never show SQL / JHipster problem JSON.
+ */
+export function toUserFacingEventMutationError(
+  error: unknown,
+  action: 'delete' | 'deactivate' | 'activate' = 'delete'
+): string {
+  const verb =
+    action === 'delete' ? 'delete' : action === 'deactivate' ? 'deactivate' : 'activate';
+  const fallback = `We couldn't ${verb} this event. Please try again. If the problem continues, contact support.`;
+  const raw = extractErrorText(error).trim();
+  if (!raw) return fallback;
+
+  const lower = raw.toLowerCase();
+
+  if (
+    lower.includes('event_attendee') ||
+    lower.includes('event-attendee') ||
+    (lower.includes('attendee') && lower.includes('event_id'))
+  ) {
+    return 'This event still has registrations, so it cannot be deleted yet. Remove the registrations first, then try again.';
+  }
+
+  if (looksLikeTechnicalBackendError(raw)) {
+    return fallback;
+  }
+
+  const stripped = raw.replace(/^Failed to (?:delete|deactivate|activate)(?: parent)? event(?: \d+)?:\s*/i, '').trim();
+  if (stripped && stripped.length < 180 && !stripped.startsWith('{')) {
+    return stripped;
+  }
+
+  return fallback;
+}
+
 /**
  * Check if error is authentication related
  */

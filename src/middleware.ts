@@ -47,7 +47,6 @@ const isPublicRouteClerk = createRouteMatcher([
   '/sign-up(.*)',
   '/sso-callback(.*)',
   '/api/webhooks(.*)',
-  '/api/auth/admin-status',
   '/api/public(.*)',
   '/api/proxy(.*)',
   '/api/liturgy(.*)',
@@ -58,10 +57,6 @@ const isPublicRouteClerk = createRouteMatcher([
   '/membership/qr(.*)',
   '/api/diagnostic(.*)',
   '/api/logs(.*)',
-  '/mosc-old(.*)',
-  '/mosc(.*)',
-  /** Rocket redesign + Syro mirror — distinct path segment from `/mosc`, must be listed explicitly */
-  '/mosc-redesign(.*)',
   '/events(.*)',
   '/sponsors(.*)',
   '/team(.*)',
@@ -78,18 +73,45 @@ const isPublicRouteClerk = createRouteMatcher([
   // /membership/manage and /membership/subscribe redirect to same-origin /sign-in in page code.
   '/membership(.*)',
   '/writings(.*)',
+  '/services(.*)',
   '/downloads(.*)',
   '/news(.*)',
   '/links(.*)',
+  '/achievements(.*)',
+  '/affiliations(.*)',
+  '/projects(.*)',
+  '/family(.*)',
+  // Policy + crawler files must be public (Google AdSense review, search engines)
+  '/privacy(.*)',
+  '/terms(.*)',
+  '/termsofservice(.*)',
+  '/donate(.*)',
+  '/ads.txt',
+  '/robots.txt',
+  '/sitemap.xml',
 ]);
+
+/**
+ * Guest card checkout: visitors can buy event tickets by card without signing in.
+ * Middleware always leaves these routes open; whether guests may use them is the per-tenant switch
+ * tenant_settings.guest_checkout_enabled (super admin only, hub admin Tenant Settings), checked in the
+ * routes themselves with guestCheckoutBlocked() from src/lib/site-features/siteFlags.ts.
+ * Donations are already public (/events/..., /donate). Membership checkout always requires sign-in.
+ */
+const isGuestCheckoutRoute = createRouteMatcher([
+  '/api/stripe/event-checkout(.*)',
+  '/api/stripe/payment-intent(.*)',
+  '/event/success(.*)',
+]);
+const isPublicRoute = (req: NextRequest) =>
+  isPublicRouteClerk(req) || isGuestCheckoutRoute(req);
 
 // Clerk 6: default export MUST be clerkMiddleware() so auth() is detected in layout
 export default clerkMiddleware(
   async (auth, req: NextRequest) => {
     const pathname = req.nextUrl.pathname;
-    const needsCompetitionAuth = /^\/events\/[^/]+\/competitions\/(register|my-registrations)(\/|$)/.test(
-      pathname
-    );
+    // Register still requires Clerk; my-registrations uses an in-page soft auth gate.
+    const needsCompetitionAuth = /^\/events\/[^/]+\/competitions\/register(\/|$)/.test(pathname);
     if (needsCompetitionAuth) {
       await auth.protect();
     }
@@ -100,16 +122,16 @@ export default clerkMiddleware(
     const userAgent = req.headers.get('user-agent') || 'unknown';
 
     // Protect only non-public routes (v6: opt-in protection)
-    if (!isPublicRouteClerk(req)) {
+    if (!isPublicRoute(req)) {
       await auth.protect();
     }
 
     // PERFORMANCE: Only resolve auth() for non-public routes.
     // auth() makes a network call to Clerk API (~300-800ms on Lambda cold start).
-    // Public routes (/, /mosc-old, /mosc, /events, etc.) don't need auth state in middleware,
+    // Public routes (/, /events, etc.) don't need auth state in middleware,
     // so skipping this call saves significant latency on the critical render path.
     let resolvedAuth: { userId?: string | null; sessionId?: string | null } | null = null;
-    if (!isPublicRouteClerk(req)) {
+    if (!isPublicRoute(req)) {
       resolvedAuth = await auth();
     }
     debugLog('[MIDDLEWARE] afterAuth called for:', pathname);

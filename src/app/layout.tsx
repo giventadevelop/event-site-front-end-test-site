@@ -1,15 +1,19 @@
+import { clerkEnvironmentField } from '@/lib/clerkEnvironment';
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "@/styles/modernist-homepage.css";
+import "@/styles/public-flow.css";
+import '@adwiise/site-features/styles.css';
+import '@/styles/site-features-theme.css';
 import { ClerkProvider } from "@clerk/nextjs";
 import TrpcProvider from "@/lib/trpc/Provider";
 import Script from "next/script";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import ConditionalLayout from "../components/ConditionalLayout";
+import PublicOrganicDesignBody from "../components/PublicOrganicDesignBody";
 import ClerkSyncUrlCleanup from "../components/ClerkSyncUrlCleanup";
 import ClerkSatelliteSyncGate from "../components/ClerkSatelliteSyncGate";
-import PaginationScrollToTop from "../components/PaginationScrollToTop";
 import BrowserTabTitle from "../components/BrowserTabTitle";
 import MobileDebugConsole from "../components/MobileDebugConsole";
 import TenantIdInjector from "../components/TenantIdInjector";
@@ -19,20 +23,45 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { getTenantId, getApiBaseUrl, getAppUrlFromRequestHeaders, originFromRequestHost } from "@/lib/env";
 import { fetchWithJwtRetry } from "@/lib/proxyHandler";
 import { logServerFetchFailure } from "@/lib/logServerFetchFailure";
-import { isAdminRole } from "@/lib/utils";
-import { resolveIsTenantAdmin } from "@/lib/resolveTenantAdminStatus";
 import { getAuthPrimaryHost, getClerkSatelliteHost, isSatelliteHostname } from "@/lib/clerkSatellite";
 import { buildClerkProfileInsert, decideClerkProfileIdentity } from "@/lib/clerkProfileIdentity";
 import { getSharedAdsensePublisherIdForMeta } from "@/lib/adsense/sharedPublisherId";
+import { organicBodyClassName } from "@/lib/publicOrganicDesign";
 
 /** Default tab / SEO titles; pages may override. BrowserTabTitle fills unique titles per route. */
+const KCNJ_DESC = 'Event management, ticketing, membership, and community website for KCNJ.';
+/** Link-preview image (WhatsApp, Facebook, iMessage) when a page has no image of its own. */
+const KCNJ_OG_IMAGE = '/images/KCNJ/logo_latest.jpeg';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://www.keralacenter.org'),
   title: {
-    default: 'Home | Event Site Manager',
-    template: '%s | Event Site Manager',
+    default: 'Home | KCNJ',
+    template: '%s | KCNJ',
   },
-  description: 'Event management, ticketing, membership, and church website for your organization.',
-  applicationName: 'Event Site Manager',
+  description: KCNJ_DESC,
+  applicationName: 'KCNJ',
+  openGraph: {
+    title: 'Kerala Center of New Jersey (KCNJ)',
+    description: KCNJ_DESC,
+    siteName: 'KCNJ',
+    type: 'website',
+    images: [{ url: KCNJ_OG_IMAGE, alt: 'Kerala Center of New Jersey logo' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Kerala Center of New Jersey (KCNJ)',
+    description: KCNJ_DESC,
+    images: [KCNJ_OG_IMAGE],
+  },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 const DEBUG_LAYOUT = process.env.NEXT_PUBLIC_DEBUG_LAYOUT === 'true';
@@ -54,15 +83,17 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   debugLog('[LAYOUT] Root layout executing');
-  let isTenantAdmin = false;
   const satelliteDomain = getClerkSatelliteHost() || process.env.NEXT_PUBLIC_CLERK_DOMAIN || process.env.AMPLIFY_NEXT_PUBLIC_CLERK_DOMAIN || 'www.mosc-temp.com';
-  let clerkProps: { isSatellite?: boolean; domain?: string; signInUrl?: string; signUpUrl?: string; allowedRedirectOrigins?: string[] } = {};
+  let clerkProps: { isSatellite?: boolean; domain?: string; signInUrl?: string; signUpUrl?: string; allowedRedirectOrigins?: string[]; afterSignOutUrl?: string } = {};
+  // FOUC-safe default: apply organic theme when x-pathname is missing (headers failure).
+  let organicBodyClass = organicBodyClassName('');
 
   try {
   // CRITICAL: Next.js 15+ - await headers() first before any other async or header-dependent code (e.g. auth()).
   const headersList = await headers();
   const hostname = headersList.get('host') || '';
   const pathname = headersList.get('x-pathname') || '';
+  organicBodyClass = organicBodyClassName(pathname);
 
   // Define public routes that don't require authentication checks
   // These routes can skip auth() calls to avoid Next.js 15+ headers() async errors
@@ -80,8 +111,6 @@ export default async function RootLayout({
     /^\/membership\/qr/,
     /^\/api\/diagnostic/,
     /^\/api\/logs/,
-    /^\/mosc-old/,
-    /^\/mosc(?!-old)/,  // /mosc, /mosc/..., /mosc-redesign/... (Syro + rocket redesign; not /mosc-old)
     /^\/events/,
     /^\/sponsors/,
     /^\/gallery/,
@@ -120,20 +149,17 @@ export default async function RootLayout({
       afterSignOutUrl: '/',
     };
 
-  // Determine tenant-scoped admin flag on the server
-  // Run auth + profile lookup on all routes that show the main Header (including /) so Admin menu appears for admins (per clerk_auth rule).
-  // Only skip /mosc-old, /mosc, /mosc-redesign — ConditionalLayout does not render the main Header there.
-  // CRITICAL: Also skip during Clerk satellite sync (?__clerk_synced=true). On the first
+  // Profile bootstrap on every route (public-only tenant: no Admin menu / isTenantAdmin lookup).
+  // CRITICAL: Skip during Clerk satellite sync (?__clerk_synced=true). On the first
   // load after redirect from primary, the session cookie is being established for SUBSEQUENT
   // requests. Calling auth() now would either hang (blocking the entire server response for
   // seconds on Lambda cold start) or return null. Skip auth on this request so the server
   // responds fast; the client-side ClerkProvider will process the sync and establish the session.
-  const skipAuthForRoute = pathname.startsWith('/mosc-old') || pathname.startsWith('/mosc');
   const isClerkSyncing = headersList.get('x-clerk-syncing') === 'true';
   if (isClerkSyncing) {
     debugLog('[Layout] ⏳ Skipping auth/profile work during Clerk satellite sync — session not yet established on this request');
   }
-  if (pathname && !skipAuthForRoute && !isClerkSyncing) {
+  if (pathname && !isClerkSyncing) {
     try {
       // CRITICAL: Call auth() immediately after awaiting headers() to ensure proper async context
       // Do not call any other async functions before auth() completes
@@ -228,8 +254,7 @@ export default async function RootLayout({
                   const identity = decideClerkProfileIdentity(emailRows, userId);
 
                   if (identity.action === 'use') {
-                    const owned = emailRows.find((row: { userId?: string; clerkUserId?: string }) => row?.userId === userId || row?.clerkUserId === userId);
-                    isTenantAdmin = isAdminRole(owned?.userRole);
+                    /* owned profile already exists for this Clerk user */
                   } else if (identity.action === 'insert') {
                     debugLog('[Layout] Inserting a profile row for this Clerk user id');
                     const payload = buildClerkProfileInsert({
@@ -246,10 +271,7 @@ export default async function RootLayout({
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify(payload),
                     });
-                    if (createRes.ok) {
-                      const created = await createRes.json().catch(() => null);
-                      isTenantAdmin = isAdminRole(created?.userRole ?? payload.userRole);
-                    } else {
+                    if (!createRes.ok) {
                       console.error('[Layout] Failed to insert Clerk profile:', createRes.status);
                     }
                   } else if (identity.action === 'patch' && identity.row) {
@@ -325,15 +347,6 @@ export default async function RootLayout({
                         userRole: updated?.userRole,
                         userStatus: updated?.userStatus,
                         tenantId: updated?.tenantId,
-                        rawProfile: JSON.stringify(updated, null, 2)
-                      });
-                      isTenantAdmin = isAdminRole(updated?.userRole);
-                      debugLog('[Layout] ✅ Successfully updated userId. Admin status:', {
-                        isTenantAdmin,
-                        userRole: updated?.userRole,
-                        roleMatch: isAdminRole(updated?.userRole),
-                        roleType: typeof updated?.userRole,
-                        roleValue: JSON.stringify(updated?.userRole)
                       });
                     } else {
                       const errorText = await updateRes.text();
@@ -353,6 +366,7 @@ export default async function RootLayout({
                       profileImageUrl: u?.imageUrl || '',
                       userRole: 'MEMBER',
                       userStatus: 'PENDING_APPROVAL',
+                      ...clerkEnvironmentField(),
                       createdAt: now,
                       updatedAt: now,
                     };
@@ -378,7 +392,6 @@ export default async function RootLayout({
               logServerFetchFailure('Layout profile create/update', err);
             }
           } else {
-            // Step 5: Profile found by userId + tenantId - check admin status
             debugLog('[Layout] 🔍 Profile data:', {
               id: p?.id,
               userId: p?.userId,
@@ -386,43 +399,22 @@ export default async function RootLayout({
               userRole: p?.userRole,
               userStatus: p?.userStatus,
               tenantId: p?.tenantId,
-              rawProfile: JSON.stringify(p, null, 2)
-            });
-            isTenantAdmin = isAdminRole(p?.userRole);
-            debugLog('[Layout] ✅ Found existing profile. Admin status:', {
-              isTenantAdmin,
-              userRole: p?.userRole,
-              roleMatch: isAdminRole(p?.userRole),
-              roleType: typeof p?.userRole,
-              roleValue: JSON.stringify(p?.userRole)
             });
           }
         }
-
-        // Direct backend lookup (by-user + email fallback) when proxy path did not set admin
-        if (!isTenantAdmin) {
-          const email = currentUserData?.emailAddresses?.[0]?.emailAddress ?? null;
-          isTenantAdmin = await resolveIsTenantAdmin(userId, email);
-          debugLog('[Layout] resolveIsTenantAdmin fallback:', { isTenantAdmin, userId, email });
-        }
       }
     } catch (e) {
-      // Fail closed (no admin) on error
-      logServerFetchFailure('Layout admin status', e);
-      isTenantAdmin = false;
+      logServerFetchFailure('Layout profile bootstrap', e);
     }
   } else {
-    // pathname empty - skip auth to avoid edge cases
     debugLog('[Layout] 🔍 No pathname, skipping auth checks');
-    isTenantAdmin = false;
   }
 
-  debugLog('[Layout] 🔍 Final admin status:', { isTenantAdmin, isPublicRoute, pathname });
+  debugLog('[Layout] 🔍 Profile bootstrap complete:', { isPublicRoute, pathname });
   } catch (layoutError: unknown) {
     const err = layoutError instanceof Error ? layoutError : new Error(String(layoutError));
     console.error('[LAYOUT-ERROR] Root layout failed:', err.message);
     console.error('[LAYOUT-ERROR] Stack:', err.stack);
-    isTenantAdmin = false;
   }
 
   // Clerk v7 / Core 3: ClerkProvider must be inside <body>, not wrapping <html>.
@@ -432,30 +424,41 @@ export default async function RootLayout({
   return (
       <html lang="en" suppressHydrationWarning>
         <head>
-          {/* Google AdSense account association (Model A shared Publisher ID — giventa.com) */}
+          {/* Google AdSense ownership check. The crawler reads this script from the raw HTML. */}
           <meta name="google-adsense-account" content={sharedAdsensePublisherId} />
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${sharedAdsensePublisherId}`}
+            crossOrigin="anonymous"
+          />
           {/* Header Design System Fonts - DM Serif Display + Plus Jakarta Sans */}
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Epilogue:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
+          <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Epilogue:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&family=Figtree:wght@400;600;700&family=Caprasimo&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet" />
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
         </head>
-        <body className={inter.className + " flex flex-col min-h-screen"} suppressHydrationWarning>
+        <body className={inter.className + " flex flex-col min-h-screen" + organicBodyClass} suppressHydrationWarning>
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){document.body.classList.add('modernist-home','organic-home');})();`,
+            }}
+          />
           {CLERK_KEY ? (
           <ClerkProvider publishableKey={CLERK_KEY} {...clerkProps}>
           <ClerkSyncUrlCleanup />
           <ClerkSatelliteSyncGate />
-          <PaginationScrollToTop />
           <BrowserTabTitle />
           <TenantIdInjector />
           <TrpcProvider>
             <TenantSettingsProvider>
-              <ConditionalLayout
-                header={<Header hideMenuItems={false} isTenantAdmin={isTenantAdmin} />}
-                footer={<Footer />}
-              >
-                {children}
-              </ConditionalLayout>
+              <>
+                <PublicOrganicDesignBody />
+                <Header hideMenuItems={false} />
+                <div className="flex-1 flex flex-col">
+                  {children}
+                </div>
+                <Footer />
+              </>
             </TenantSettingsProvider>
           </TrpcProvider>
           <Script
@@ -484,17 +487,18 @@ export default async function RootLayout({
           <>
           <ClerkSyncUrlCleanup />
           <ClerkSatelliteSyncGate />
-          <PaginationScrollToTop />
           <BrowserTabTitle />
           <TenantIdInjector />
           <TrpcProvider>
             <TenantSettingsProvider>
-              <ConditionalLayout
-                header={<Header hideMenuItems={false} isTenantAdmin={isTenantAdmin} />}
-                footer={<Footer />}
-              >
-                {children}
-              </ConditionalLayout>
+              <>
+                <PublicOrganicDesignBody />
+                <Header hideMenuItems={false} />
+                <div className="flex-1 flex flex-col">
+                  {children}
+                </div>
+                <Footer />
+              </>
             </TenantSettingsProvider>
           </TrpcProvider>
           <Script

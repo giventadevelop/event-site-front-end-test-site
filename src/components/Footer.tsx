@@ -1,13 +1,16 @@
 "use client";
 
 import Image from "next/image";
+import { PlatformCredit } from '@adwiise/site-features/platform-credit';
 import Link from "next/link";
-import { Facebook, Linkedin, Youtube, ArrowUp, Mail, Phone, MapPin } from "lucide-react";
+import { ArrowUp, Mail, Phone, MapPin } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useTenantSettings } from "@/components/TenantSettingsProvider";
 import GoogleAdSenseRegion from "@/components/ads/GoogleAdSenseRegion";
-import { InstagramIcon } from "@/components/icons/InstagramIcon";
-import { formatAddressBlock } from "@/lib/formatAddress";
+import AdSenseConsentBanner from "@/components/ads/AdSenseConsentBanner";
+import { SocialIconLink } from "@/components/social/SocialIconLink";
+import { formatTenantFooterAddress } from "@/lib/resolveTenantOrganizationIdentity";
+import { FooterContactCopyButton } from "@/components/FooterContactCopyButton";
 
 // Back-to-top button component with comprehensive styling
 const BackToTopButton = () => {
@@ -64,87 +67,108 @@ const BackToTopButton = () => {
   );
 };
 
-const linkBaseClass =
-  'flex items-center justify-center w-10 h-10 text-gray-400 hover:text-white rounded-lg transition-all duration-300 hover:scale-110 active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900';
-
 const Footer = () => {
-  const { settings, organizationIdentity } = useTenantSettings();
+  const { settings, organization, organizationIdentity } = useTenantSettings();
   const hasAnySocial = settings?.facebookUrl?.trim() || settings?.instagramUrl?.trim() || settings?.twitterUrl?.trim() || settings?.linkedinUrl?.trim() || settings?.youtubeUrl?.trim() || settings?.tiktokUrl?.trim();
-  const formattedAddress = formatAddressBlock(organizationIdentity);
-  const contactEmail = settings?.email?.trim() || '';
-  const contactPhone = settings?.phoneNumber?.trim() || '';
-  const footerDescription =
-    organizationIdentity.description?.trim() ||
-    'Making a difference in communities worldwide through compassionate action and sustainable impact.';
+  const contactEmail =
+    organization?.contactEmail?.trim() || settings?.email?.trim() || '';
+  const contactPhone =
+    organization?.contactPhone?.trim() || settings?.phoneNumber?.trim() || '';
+  const addressLines = formatTenantFooterAddress(
+    organizationIdentity,
+    organization?.organizationName
+  );
+  const addressCopyText = addressLines.join('\n');
+  const footerDescription = organizationIdentity.description?.trim() || '';
 
   return (
-    <footer className="bg-gray-900 text-gray-300 footer-edge-to-edge mt-20" data-testid="main-footer" role="contentinfo">
+    <footer
+      className="bg-gray-900 text-gray-300 footer-edge-to-edge footer-main mt-12 md:mt-20"
+      data-testid="main-footer"
+      role="contentinfo"
+    >
       {/* Main Footer Content */}
-      <div className="w-full bg-gray-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
+      <div className="w-full bg-gray-900 footer-main-inner">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-10 pb-8 md:pt-16 md:pb-12">
+          <div className="footer-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-10 lg:gap-12">
 
-            {/* Column 1: Logo and Social Media - icons only when tenant URLs are set */}
-            <div className="lg:col-span-1">
-              <Link href="/charity-theme" className="inline-block mb-6">
+            {/* Column 1: Logo and Social Media */}
+            <div className="footer-brand flex flex-col items-center text-center md:items-start md:text-left">
+              <Link href="/" className="inline-block mb-4 md:mb-6" title="Event Site Test Home" aria-label="Event Site Test Home">
                 <Image
-                  src="https://cdn.builder.io/api/v1/image/assets%2Fa70a28525f6f491aaa751610252a199c%2Fd7543f582d4f477599d341da96d48e2b?format=webp&width=800"
-                  alt="Malayalees Friends Logo"
-                  width={150}
-                  height={150}
+                  src="/images/KCNJ/logo_latest-transparent.png"
+                  alt="Event Site Test"
+                  width={320}
+                  height={320}
                   priority
-                  className="h-12 w-auto"
+                  className="h-32 w-auto sm:h-36 md:h-40 lg:h-44"
                 />
               </Link>
 
-              <p className="text-gray-400 mb-6 font-inter text-sm leading-relaxed">
-                {footerDescription}
-              </p>
+              {footerDescription ? (
+                <p className="footer-brand-desc text-gray-400 mb-5 md:mb-6 font-inter text-sm leading-relaxed max-w-[34ch] md:max-w-none">
+                  {footerDescription}
+                </p>
+              ) : null}
 
               {hasAnySocial && (
-                <div className="mb-6">
-                  <p className="text-white font-inter font-medium text-sm mb-4">Follow our journey</p>
-                  <ul className="flex flex-wrap gap-2">
+                <div className="mb-2 md:mb-0 w-full">
+                  <p className="text-white font-inter font-medium text-sm mb-3 md:mb-4">
+                    Follow our journey
+                  </p>
+                  <ul className="mh-social-icon-row flex flex-wrap justify-center md:justify-start gap-2">
                     {settings?.facebookUrl?.trim() && (
                       <li>
-                        <a href={settings.facebookUrl.trim()} target="_blank" rel="noopener noreferrer" className={`${linkBaseClass} bg-gray-800 hover:bg-blue-600 focus:ring-blue-600`} aria-label="Follow us on Facebook">
-                          <Facebook size={18} strokeWidth={2} />
-                        </a>
+                        <SocialIconLink
+                          platform="facebook"
+                          href={settings.facebookUrl.trim()}
+                          ariaLabel="Follow us on Facebook"
+                        />
                       </li>
                     )}
                     {settings?.instagramUrl?.trim() && (
                       <li>
-                        <a href={settings.instagramUrl.trim()} target="_blank" rel="noopener noreferrer" className={`${linkBaseClass} bg-gray-800 hover:bg-pink-600 focus:ring-pink-600`} aria-label="Follow us on Instagram">
-                          <InstagramIcon className="w-5 h-5" />
-                        </a>
+                        <SocialIconLink
+                          platform="instagram"
+                          href={settings.instagramUrl.trim()}
+                          ariaLabel="Follow us on Instagram"
+                        />
                       </li>
                     )}
                     {settings?.twitterUrl?.trim() && (
                       <li>
-                        <a href={settings.twitterUrl.trim()} target="_blank" rel="noopener noreferrer" className={`${linkBaseClass} bg-gray-800 hover:bg-blue-400 focus:ring-blue-400`} aria-label="Follow us on X (Twitter)">
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                        </a>
+                        <SocialIconLink
+                          platform="twitter"
+                          href={settings.twitterUrl.trim()}
+                          ariaLabel="Follow us on X (Twitter)"
+                        />
                       </li>
                     )}
                     {settings?.linkedinUrl?.trim() && (
                       <li>
-                        <a href={settings.linkedinUrl.trim()} target="_blank" rel="noopener noreferrer" className={`${linkBaseClass} bg-gray-800 hover:bg-blue-700 focus:ring-blue-700`} aria-label="Connect with us on LinkedIn">
-                          <Linkedin size={18} strokeWidth={2} />
-                        </a>
+                        <SocialIconLink
+                          platform="linkedin"
+                          href={settings.linkedinUrl.trim()}
+                          ariaLabel="Connect with us on LinkedIn"
+                        />
                       </li>
                     )}
                     {settings?.youtubeUrl?.trim() && (
                       <li>
-                        <a href={settings.youtubeUrl.trim()} target="_blank" rel="noopener noreferrer" className={`${linkBaseClass} bg-gray-800 hover:bg-red-600 focus:ring-red-600`} aria-label="Subscribe to our YouTube channel">
-                          <Youtube size={18} strokeWidth={2} />
-                        </a>
+                        <SocialIconLink
+                          platform="youtube"
+                          href={settings.youtubeUrl.trim()}
+                          ariaLabel="Subscribe to our YouTube channel"
+                        />
                       </li>
                     )}
                     {settings?.tiktokUrl?.trim() && (
                       <li>
-                        <a href={settings.tiktokUrl.trim()} target="_blank" rel="noopener noreferrer" className={`${linkBaseClass} bg-gray-800 hover:bg-gray-600 focus:ring-gray-500`} aria-label="Follow us on TikTok">
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
-                        </a>
+                        <SocialIconLink
+                          platform="tiktok"
+                          href={settings.tiktokUrl.trim()}
+                          ariaLabel="Follow us on TikTok"
+                        />
                       </li>
                     )}
                   </ul>
@@ -153,145 +177,146 @@ const Footer = () => {
             </div>
 
             {/* Column 2: Contact Information */}
-            <div>
-              <h6 className="text-white font-inter font-semibold text-lg mb-6 tracking-wide">Get in Touch</h6>
+            <div className="footer-contact">
+              <h6 className="footer-heading text-white font-inter font-semibold text-base md:text-lg mb-4 md:mb-6 tracking-wide">
+                Get in Touch
+              </h6>
 
-              <div className="space-y-4">
-                {formattedAddress && (
-                  <div className="flex items-start space-x-3">
-                    <MapPin size={18} className="text-blue-400 mt-1 flex-shrink-0" strokeWidth={2} />
-                    <p className="text-gray-400 font-inter text-sm leading-relaxed whitespace-pre-wrap">
-                      {formattedAddress}
-                    </p>
+              <div className="space-y-3.5 md:space-y-4">
+                {addressLines.length > 0 && (
+                  <div className="footer-contact-row flex items-start gap-3">
+                    <MapPin size={18} className="footer-contact-icon text-blue-400 mt-0.5 flex-shrink-0" strokeWidth={2} />
+                    <div className="footer-address text-gray-400 font-inter text-sm leading-relaxed text-left min-w-0 flex-1">
+                      <span className="footer-contact-first-line">
+                        <span className="font-medium text-gray-300">{addressLines[0]}</span>
+                        <FooterContactCopyButton value={addressCopyText} label="address" />
+                      </span>
+                      {addressLines.slice(1).map((line, index) => (
+                        <span key={`${line}-${index}`} className="block">
+                          {line}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 )}
 
                 {contactPhone && (
-                  <div className="flex items-center space-x-3">
-                    <Phone size={18} className="text-blue-400 flex-shrink-0" strokeWidth={2} />
-                    <p>
+                  <div className="footer-contact-row flex items-center gap-3">
+                    <Phone size={18} className="footer-contact-icon text-blue-400 flex-shrink-0" strokeWidth={2} />
+                    <span className="footer-contact-first-line min-w-0 flex-1">
                       <a
                         href={`tel:${contactPhone.replace(/\s/g, '')}`}
-                        className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white"
+                        className="text-gray-300 font-inter text-sm transition-colors duration-300 focus:outline-none min-w-0"
                       >
                         {contactPhone}
                       </a>
-                    </p>
+                      <FooterContactCopyButton value={contactPhone} label="phone number" />
+                    </span>
                   </div>
                 )}
 
                 {contactEmail && (
-                  <div className="flex items-center space-x-3">
-                    <Mail size={18} className="text-blue-400 flex-shrink-0" strokeWidth={2} />
-                    <p>
+                  <div className="footer-contact-row flex items-center gap-3">
+                    <Mail size={18} className="footer-contact-icon text-blue-400 flex-shrink-0" strokeWidth={2} />
+                    <span className="footer-contact-first-line min-w-0 flex-1">
                       <a
                         href={`mailto:${contactEmail}`}
-                        className="text-blue-400 hover:text-blue-300 font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-blue-300"
+                        className="text-blue-400 font-inter text-sm transition-colors duration-300 focus:outline-none min-w-0"
                       >
                         {contactEmail}
                       </a>
-                    </p>
+                      <FooterContactCopyButton value={contactEmail} label="email address" />
+                    </span>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Column 3: Quick Links */}
-            <div>
-              <h6 className="text-white font-inter font-semibold text-lg mb-6 tracking-wide">Quick Links</h6>
-              <nav>
-                <ul className="space-y-3">
-                  <li>
-                    <Link
-                      href="/charity-theme"
-                      className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-white block"
-                    >
-                      Home
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#about"
-                      className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-white block"
-                    >
-                      About Us
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#causes"
-                      className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-white block"
-                    >
-                      Our Causes
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#events"
-                      className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-white block"
-                    >
-                      Events
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#contact"
-                      className="text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-white block"
-                    >
-                      Contact
-                    </Link>
-                  </li>
-                </ul>
-              </nav>
-            </div>
+            {/* Columns 3–4: link groups — 2-up on mobile, separate grid cells on md+ */}
+            <div className="footer-nav-pair grid grid-cols-2 gap-5 sm:gap-8 md:contents">
+              <div className="footer-quick-links min-w-0">
+                <h6 className="footer-heading text-white font-inter font-semibold text-base md:text-lg mb-4 md:mb-6 tracking-wide">
+                  Quick Links
+                </h6>
+                <nav aria-label="Footer quick links">
+                  <ul className="space-y-2.5 md:space-y-3">
+                    <li>
+                      <Link
+                        href="/"
+                        className="footer-link text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white block py-0.5"
+                      >
+                        Home
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/about"
+                        className="footer-link text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white block py-0.5"
+                      >
+                        About Us
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/events"
+                        className="footer-link text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white block py-0.5"
+                      >
+                        Events
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/gallery"
+                        className="footer-link text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white block py-0.5"
+                      >
+                        Gallery
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/contact"
+                        className="footer-link text-gray-300 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white block py-0.5"
+                      >
+                        Contact
+                      </Link>
+                    </li>
+                  </ul>
+                </nav>
+              </div>
 
-            {/* Column 4: Support & Resources */}
-            <div>
-              <h6 className="text-white font-inter font-semibold text-lg mb-6 tracking-wide">Ways to Help</h6>
-              <nav>
-                <ul className="space-y-3">
-                  <li>
-                    <Link
-                      href="#donate"
-                      className="text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-blue-400 block"
-                    >
-                      Make a Donation
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#volunteer"
-                      className="text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-blue-400 block"
-                    >
-                      Become a Volunteer
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#fundraise"
-                      className="text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-blue-400 block"
-                    >
-                      Start a Fundraiser
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#sponsor"
-                      className="text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-blue-400 block"
-                    >
-                      Corporate Sponsorship
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="#newsletter"
-                      className="text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 hover:translate-x-1 transform focus:outline-none focus:text-blue-400 block"
-                    >
-                      Newsletter Signup
-                    </Link>
-                  </li>
-                </ul>
-              </nav>
+              <div className="footer-ways min-w-0">
+                <h6 className="footer-heading text-white font-inter font-semibold text-base md:text-lg mb-4 md:mb-6 tracking-wide">
+                  Ways to Help
+                </h6>
+                <nav aria-label="Footer ways to help">
+                  <ul className="space-y-2.5 md:space-y-3">
+                    <li>
+                      <Link
+                        href="/sponsors"
+                        className="footer-link text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-blue-400 block py-0.5"
+                      >
+                        Corporate Sponsorship
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/sign-up"
+                        className="footer-link text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-blue-400 block py-0.5"
+                      >
+                        Membership
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/contact"
+                        className="footer-link text-gray-300 hover:text-blue-400 font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-blue-400 block py-0.5"
+                      >
+                        Newsletter Signup
+                      </Link>
+                    </li>
+                  </ul>
+                </nav>
+              </div>
             </div>
 
           </div>
@@ -300,74 +325,37 @@ const Footer = () => {
 
       <GoogleAdSenseRegion
         region="footer_strip"
-        className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-4 bg-gray-900"
+        className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8 py-3 md:py-4 bg-gray-900"
         format="horizontal"
         minHeight={90}
       />
 
       {/* Copyright Section */}
-      <div className="bg-gray-900 border-t border-gray-800 w-full">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
-            <div className="flex flex-col items-center md:items-start gap-1">
-            <p className="text-gray-400 font-inter text-sm text-center md:text-left">
-              © 2024{' '}
-              <Link
-                href="/charity-theme"
-                className="text-white hover:text-blue-400 transition-colors duration-300 focus:outline-none focus:text-blue-400"
-              >
-                Malayalees US Charity Organization
-              </Link>
-              .<span className="block md:inline"> All rights reserved.</span> Making hope happen.
+      <div className="footer-bottom bg-gray-900 border-t border-gray-800 w-full">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-6 md:py-8">
+          <div className="flex flex-col justify-center items-center gap-1">
+            <p className="text-gray-400 font-inter text-xs md:text-sm text-center leading-relaxed max-w-[28ch] md:max-w-none">
+              © 2026 Event Site Test
+              <span className="block md:inline md:before:content-['·'] md:before:mx-1.5">
+                Event Site Test
+              </span>
             </p>
-            <p className="text-gray-500 font-inter text-[11px] md:text-xs text-center md:text-left">
-              Powered by{' '}
-              <a
-                href="https://www.giventa.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-gray-200 underline-offset-2 hover:underline"
-              >
-                Giventa Inc., USA
-              </a>
-              .
-            </p>
-            <p className="text-gray-500 font-inter text-[11px] md:text-xs text-center md:text-left">
-              <a
-                href="https://www.giventa.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-gray-200 underline-offset-2 hover:underline"
-              >
-                www.giventa.com
-              </a>
-            </p>
-            </div>
-
-            <nav className="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-6">
-              <Link
-                href="#privacy"
-                className="text-gray-400 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white"
-              >
-                Privacy Policy
-              </Link>
-              <Link
-                href="#terms"
-                className="text-gray-400 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white"
-              >
-                Terms of Service
-              </Link>
-              <Link
-                href="#accessibility"
-                className="text-gray-400 hover:text-white font-inter text-sm transition-colors duration-300 focus:outline-none focus:text-white"
-              >
-                Accessibility
-              </Link>
+            <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] md:text-xs font-inter">
+              <Link href="/privacy" className="text-gray-400 hover:text-gray-200 hover:underline">Privacy Policy</Link>
+              <Link href="/terms" className="text-gray-400 hover:text-gray-200 hover:underline">Terms of Use</Link>
+              <Link href="/about" className="text-gray-400 hover:text-gray-200 hover:underline">About Event Site Test</Link>
+              <Link href="/contact" className="text-gray-400 hover:text-gray-200 hover:underline">Contact</Link>
+              <AdSenseConsentBanner variant="settings-link" />
             </nav>
+            <PlatformCredit
+              variant="onDark"
+              align="center"
+            />
           </div>
         </div>
       </div>
 
+      <AdSenseConsentBanner />
       <BackToTopButton />
     </footer>
   );
