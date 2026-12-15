@@ -57,38 +57,99 @@
 }
 
 /*
- * Clear the fixed site header (h-[4.5rem] ≈ 72px) so the banner is not covered.
- * Matches homepage .hero-container clearance.
+ * Clear the tall satellite header (h-[6.5rem] / sm:7rem / lg:7.5rem) so the
+ * campus banner is not covered, with only a small gap below the bar.
  */
 .hub-facility-rentals {
-  padding-top: 5.5rem;
+  padding-top: 7rem;
 }
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .hub-facility-rentals {
-    padding-top: 6rem;
+    padding-top: 7.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .hub-facility-rentals {
+    padding-top: 8rem;
+  }
+}
+/* With a campus banner: no gap, the banner meets the header bar. */
+.hub-facility-rentals:has(.sf-fr-brand-hero) {
+  padding-top: 6.5rem;
+}
+@media (min-width: 640px) {
+  .hub-facility-rentals:has(.sf-fr-brand-hero) {
+    padding-top: 7rem;
+  }
+}
+@media (min-width: 1024px) {
+  .hub-facility-rentals:has(.sf-fr-brand-hero) {
+    padding-top: 7.5rem;
   }
 }
 
 /*
- * Full-bleed campus banner at 6:1 (ideal upload 1500×250) — a short strip.
- * object-fit:cover keeps edge-to-edge width; crops top/bottom evenly if needed.
+ * Campus banner (ideal upload 1500×250, 6:1). Same styling as the kcnj-prod
+ * event detail flyer (.mh-event-detail-hero): full-bleed, flush under the header,
+ * dark base + blurred copy of the image (--sf-fr-banner-bg, set inline) + soft
+ * scrim, and the image itself at full width, height auto, object-fit: contain
+ * (never cropped, per the image containment rule).
  */
 .hub-facility-rentals .sf-fr-brand-hero {
+  position: relative;
   width: 100%;
   max-width: none;
+  height: auto;
+  min-height: 0;
   margin: 0;
   padding: 0;
-  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
   line-height: 0;
-  aspect-ratio: 6 / 1;
-  max-height: 300px;
+  background: #201e1d;
+}
+.hub-facility-rentals .sf-fr-brand-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.45;
+  background-image: var(--sf-fr-banner-bg, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) brightness(0.85);
+  transform: scale(1.08);
+  pointer-events: none;
+}
+.hub-facility-rentals .sf-fr-brand-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(32, 30, 29, 0.2) 0%,
+    rgba(32, 30, 29, 0.08) 50%,
+    rgba(32, 30, 29, 0.35) 100%
+  );
 }
 .hub-facility-rentals .sf-fr-brand-hero img {
+  position: relative;
+  z-index: 2;
   display: block;
+  /*
+   * Full width; height capped at 20.5vw (a 6:1 upload is 16.7vw, so it bleeds
+   * edge to edge uncropped). A less wide image is centred, never cropped, and
+   * the blurred fill covers the sides.
+   */
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  max-height: 20.5vw;
+  margin: 0 auto;
+  object-fit: contain;
   object-position: center center;
 }
 
